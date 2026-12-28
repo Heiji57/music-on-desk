@@ -14,6 +14,7 @@
 - Windows에서 **YouTube Music 열기**를 누르면 Chrome·Edge로 설치한 YouTube Music 앱을 먼저 엽니다.
 - YouTube Music을 쓰는 중에는 설정의 계정 칸에 Spotify 대신 YouTube Music 계정이 보입니다(Chrome 확장 필요).
 - 작은 바의 펼치기·닫기 버튼을 오른쪽 위에 나란히 두고, YouTube Music 아이콘을 실제 로고로 바꿨습니다.
+- 목록에서 지금 재생 중인 곡의 제목이 커버 색에 묻혀 안 읽히던 것을 고쳤습니다. 커버가 아주 어둡거나 밝아도 잘 보입니다.
 - Windows에서는 아직 켜 보지 못해 확장 연결과 설치한 앱 열기는 **시험 중**입니다.
 
 ## [0.3.11](https://github.com/vikira12/music-on-desk/releases/tag/v0.3.11)

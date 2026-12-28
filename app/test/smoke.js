@@ -41,6 +41,20 @@ async function hold(q, change, gap = 50) {
   const w = ctx.win.webContents, ev = (type) => w.sendInputEvent({ type, button: 'left', clickCount: 1, ...q });
   ev('mouseMove'); await wait(20); ev('mouseDown'); await wait(gap); change?.(); await wait(gap); ev('mouseUp'); await wait(200);
 }
+// 스타일과 테마마다 지금 곡 제목과 배경의 명암비를 잰다. 7보다 낮은 것만 돌려준다
+const dimTitles = () => js(`(() => {
+  const gp = document.querySelector('.gp'), t = gp.querySelector('.row.is-current .title-text'), old = [gp.className, gp.style.cssText], g = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  const light = (c) => { g.fillStyle = c; g.fillRect(0, 0, 1, 1); const [r, gr, b] = [...g.getImageData(0, 0, 1, 1).data].map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * gr + 0.0722 * b; };
+  const bad = [];
+  t.style.transition = 'none';
+  for (const skin of ['vinyl', 'glass', 'mono']) for (const mode of ['dark', 'light']) for (const cover of ['#05060A', '#1B1464', '#8A8A8A', '#FFE14D', '#FFFFFF']) {
+    gp.className = 'gp card skin-' + skin + ' mode-' + mode; gp.style.transition = 'none'; gp.style.setProperty('--cover', cover);
+    const [a, b] = [light(getComputedStyle(t).color), light(getComputedStyle(gp).getPropertyValue('--base').trim())].sort((x, y) => y - x), r = (a + 0.05) / (b + 0.05);
+    if (r < 7) bad.push(skin + '/' + mode + ' ' + cover + ' ' + r.toFixed(1));
+  }
+  [gp.className, gp.style.cssText] = old; t.style.transition = '';
+  return bad;
+})()`);
 async function shot(name) { fs.writeFileSync(path.join(shots, name + '.png'), (await ctx.win.webContents.capturePage()).toPNG()); }
 
 function layoutTests() {
@@ -634,7 +648,9 @@ async function main() {
       await away(); await click('[data-act="expand"]', 600); await click('.card .foot [data-to="lists"]', 500);
       ok('목록 화면: YouTube Music 플레이리스트만, 편집·가져오기 없음', (await js(`[...document.querySelectorAll('[data-act="list-open"] .title-text')].map((e) => e.textContent).join()`)) === '지금 재생목록,좋아요 표시한 음악,유튜브 작업곡' && !(await has('[data-drag-id]')) && !(await has('[data-act="list-ask"]')) && !(await has('[data-to="imports"]')) && (await has('.p-head .yt-icon')));
       await shot('29-ytm-lists');
-      await click('[data-act="list-open"][data-id="ytm:queue"]', 500); ok('곡 화면의 지금 재생목록도 이미 재생한 곡과 나눠 보여 줌', (await js(`[...document.querySelectorAll('.p-body .sec-label')].map((e) => e.textContent).join()`)) === '이미 재생한 곡,지금 재생 중,다음 재생' && (await js(`document.querySelector('.p-body .is-current').dataset.i`)) === '3'); await shot('29-ytm-queue'); await click('[data-act="to-lists"]', 500);
+      await click('[data-act="list-open"][data-id="ytm:queue"]', 500); ok('곡 화면의 지금 재생목록도 이미 재생한 곡과 나눠 보여 줌', (await js(`[...document.querySelectorAll('.p-body .sec-label')].map((e) => e.textContent).join()`)) === '이미 재생한 곡,지금 재생 중,다음 재생' && (await js(`document.querySelector('.p-body .is-current').dataset.i`)) === '3'); await shot('29-ytm-queue');
+      ok('커버가 아주 어둡거나 밝아도 지금 곡 제목이 잘 읽힘', !(await dimTitles()).length, (await dimTitles()).join(' · '));
+      await click('[data-act="to-lists"]', 500);
       await click('[data-act="list-open"][data-id="ytm:PL1"]', 500);
       ok('곡 화면: 정렬·담기·빼기·추가 없음', (await js(`document.querySelectorAll('[data-act="track-play"].row').length`)) === 4 && (await js(`document.querySelectorAll('.row.is-disabled').length`)) === 1 && !(await has('[data-name="trackSort"]')) && !(await has('.p-body [data-act="add"]')) && !(await has('[data-act="track-remove"]')) && !(await has('[data-act="track-add"]')) && (await js(`document.querySelector('.p-body').textContent.includes('곡 5개')`)));
       await shot('29-ytm-tracks');

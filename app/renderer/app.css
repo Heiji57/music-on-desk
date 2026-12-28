@@ -14,7 +14,7 @@ button.art { -webkit-app-region: no-drag; }
 .range { cursor: pointer; }
 .range::before, .track-bar::before { content: ''; position: absolute; left: 0; right: 0; top: -8px; bottom: -8px; } /* 잡기 쉽게 */
 .kbd-row { min-height: 28px !important; font-size: 12px !important; }
-.row.is-current .title-text { color: var(--accent); }
+.row.is-current .title-text { color: var(--accent-text); }
 .p-note { margin: 24px 16px; text-align: center; font-size: var(--fs-sm); color: var(--text-3); line-height: var(--lh-base); }
 .mini-pan { margin-top: 0; }
 .cover { display: block; }
