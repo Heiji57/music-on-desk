@@ -1,0 +1,106 @@
+// YouTube Music 페이지의 내부를 아는 유일한 파일. YouTube Music이 바뀌어 목록이나 재생이 안 되면 여기만 고친다.
+// 공식으로 약속된 이름이 아니므로 하나가 없어져도 나머지는 되도록 따로따로 찾는다. 2026-12-28에 실제 페이지로 확인했다
+function createAdapter(win, { kick = 700, settle = 100 } = {}) {
+  const $ = (s) => win.document.querySelector(s);
+  const app = () => $('ytmusic-app'), player = () => $('#movie_player'), queueEl = () => $('#queue');
+  const store = () => queueEl()?.queue?.store?.store;
+  const rawQueue = () => { const q = store()?.getState?.()?.queue; return Array.isArray(q?.items) ? q : null; };
+
+  const text = (t) => (t?.runs ? t.runs.map((r) => r.text).join('') : t?.simpleText || '').trim();
+  const ms = (t) => (/^\d+(:\d\d)+$/.test(t) ? t.split(':').reduce((m, v) => m * 60 + Number(v), 0) * 1000 : 0);
+  // 목록에는 작은 그림, 지금 곡에는 가장 큰 그림
+  const picture = (thumbnail, big) => { const l = thumbnail?.thumbnails || []; return (big ? l.at(-1) : l.find((x) => x.width >= 100) || l.at(-1))?.url || null; };
+  // 응답 깊은 곳에서 이름으로 찾는다. 감싼 껍데기가 바뀌어도 견딘다
+  function find(o, key, out = [], depth = 0) {
+    if (o && typeof o === 'object' && depth < 40) for (const [k, v] of Object.entries(o)) { if (k === key) out.push(v); else find(v, key, out, depth + 1); }
+    return out;
+  }
+
+  // ---- 대기열 ----
+  const panel = (i) => i?.playlistPanelVideoRenderer || i?.playlistPanelVideoWrapperRenderer?.primaryRenderer?.playlistPanelVideoRenderer || null;
+  const ids = (i) => { const p = panel(i); return p ? [p.videoId, ...find(i.playlistPanelVideoWrapperRenderer?.counterpart, 'playlistPanelVideoRenderer').map((x) => x.videoId)] : []; }; // 노래와 짝인 뮤직비디오도 같은 곡이다
+  const track = (p, big) => ({ id: p.videoId, title: text(p.title), artist: text(p.shortBylineText) || text(p.longBylineText), durationMs: ms(text(p.lengthText)), cover: picture(p.thumbnail, big) });
+  const nearest = (items, id, from) => items.reduce((best, i, k) => (ids(i).includes(id) && (best < 0 || Math.abs(k - from) < Math.abs(best - from)) ? k : best), -1);
+  // 플레이리스트를 튼 직후에는 selectedItemIndex가 옛 값이라 재생 중인 곡으로 찾는다
+  function position(q) { const id = player()?.getVideoData?.()?.video_id, at = id ? nearest(q.items, id, q.selectedItemIndex) : -1; return at < 0 ? q.selectedItemIndex : at; }
+  // at: 페이지 대기열에서의 번호. 읽을 수 없는 항목은 빼므로 보이는 순서와 다를 수 있다
+  function queue() {
+    const q = rawQueue();
+    if (!q) return { index: -1, items: [] };
+    const now = position(q), items = q.items.flatMap((i, at) => { const p = panel(i); return p?.videoId ? [{ ...track(p), at }] : []; });
+    return { index: items.findIndex((t) => t.at === now), items };
+  }
+  function state() {
+    const p = player(), v = p?.getVideoData?.(), q = rawQueue();
+    if (!v?.video_id) return { track: null, playing: false, positionMs: 0 };
+    const at = q ? nearest(q.items, v.video_id, q.selectedItemIndex) : -1;
+    const t = at >= 0 ? track(panel(q.items[at]), true) : { id: v.video_id, title: v.title || '', artist: v.author || '', durationMs: 0, cover: null };
+    return { track: { ...t, durationMs: Math.round((p.getDuration?.() || 0) * 1000) || t.durationMs }, playing: [1, 3].includes(p.getPlayerState?.()), positionMs: Math.round((p.getCurrentTime?.() || 0) * 1000) };
+  }
+
+  // ---- 플레이리스트 ----
+  const browse = (body) => app().networkManager.fetch('/browse', body);
+  // 첫 응답과 이어받은 응답에서 항목과 다음 표시를 꺼낸다
+  function chunk(r, names) {
+    const box = names.map((n) => find(r, n)[0]).find(Boolean), items = box?.contents || box?.items || find(r, 'appendContinuationItemsAction')[0]?.continuationItems;
+    if (!Array.isArray(items)) return null;
+    return { items, next: find(items, 'continuationCommand')[0]?.token || box?.continuations?.[0]?.nextContinuationData?.continuation || null };
+  }
+  async function all(browseId, names) {
+    const out = [], seen = new Set();
+    let c = chunk(await browse({ browseId }), names);
+    if (!c) throw new Error('shape: ' + names[0]); // 빈 목록과 구별한다
+    while (c) { // 끝없는 라디오는 어느 순간 빈 응답이 온다
+      out.push(...c.items);
+      if (!c.next || seen.has(c.next) || out.length >= 5000) return out;
+      seen.add(c.next);
+      c = chunk(await browse({ continuation: c.next }), names);
+    }
+    return out;
+  }
+  async function lists() {
+    return (await all('FEmusic_liked_playlists', ['gridRenderer', 'gridContinuation'])).flatMap((i) => {
+      const c = i.musicTwoRowItemRenderer, id = c?.navigationEndpoint?.browseEndpoint?.browseId;
+      if (!id?.startsWith('VL') || id === 'VLSS') return []; // '새 재생목록' 버튼과 '나중에 들을 에피소드'는 곡 목록이 아니다
+      const sub = c.subtitle?.runs || [], n = id.startsWith('VLRD') || sub.length < 2 ? null : /^\D*([\d,.]+)\D*$/.exec(sub.at(-1).text)?.[1]; // '노래 139곡'. 라디오에는 곡 수가 없다
+      return [{ id: id.slice(2), name: text(c.title), count: n ? Number(n.replace(/\D/g, '')) : null, cover: picture(c.thumbnailRenderer?.musicThumbnailRenderer?.thumbnail), liked: id === 'VLLM' }];
+    });
+  }
+  async function listTracks(listId) {
+    return (await all('VL' + listId, ['musicPlaylistShelfRenderer', 'musicPlaylistShelfContinuation'])).flatMap((i) => {
+      const r = i.musicResponsiveListItemRenderer, id = r?.playlistItemData?.videoId, col = (k) => text(r.flexColumns?.[k]?.musicResponsiveListItemFlexColumnRenderer?.text);
+      if (!id || r.musicItemRendererDisplayPolicy === 'MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT') return []; // 재생할 수 없는 곡
+      return [{ id, title: col(0), artist: col(1), durationMs: ms(text(r.fixedColumns?.[0]?.musicResponsiveListItemFixedColumnRenderer?.text)), cover: picture(r.thumbnail?.musicThumbnailRenderer?.thumbnail) }];
+    });
+  }
+
+  // ---- 재생 ----
+  // 막 연 탭에서는 곡만 바뀌고 소리가 나지 않아 한 번 더 부른다
+  const ensure = () => win.setTimeout(() => { if (![1, 3].includes(player()?.getPlayerState?.())) player()?.playVideo?.(); }, kick);
+  function playQueue({ index, trackId }) {
+    const q = rawQueue(), at = !q ? -1 : ids(q.items[index]).includes(trackId) ? index : nearest(q.items, trackId, index); // 그새 대기열이 바뀌었으면 가장 가까운 같은 곡
+    if (at < 0) return { ok: false };
+    queueEl().dispatch({ type: 'SET_INDEX', payload: at });
+    ensure();
+    return { ok: true };
+  }
+  // 두 값만 넘긴다. 응답에 든 이동 정보를 그대로 넘기면 대기열이 비었다
+  function playList({ listId, trackId }) { app().handleNavigationEndpoint({ watchEndpoint: { videoId: trackId, playlistId: listId } }); ensure(); }
+
+  function can() {
+    return { queue: !!rawQueue(), playQueue: !!rawQueue() && typeof queueEl().dispatch === 'function', lists: typeof app()?.networkManager?.fetch === 'function', playList: typeof app()?.handleNavigationEndpoint === 'function' };
+  }
+  // 곡·대기열·재생 상태가 바뀌면 알린다. 돌려주는 함수를 부르면 그만둔다
+  function subscribe(fn) {
+    let t = 0;
+    const hit = () => { if (!t) t = win.setTimeout(() => { t = 0; fn(); }, settle); };
+    const p = player(), v = $('video'), off = store()?.subscribe?.(hit), events = ['seeked', 'durationchange', 'play', 'pause'];
+    p?.addEventListener?.('onStateChange', hit);
+    for (const e of events) v?.addEventListener(e, hit);
+    return () => { win.clearTimeout(t); if (typeof off === 'function') off(); p?.removeEventListener?.('onStateChange', hit); for (const e of events) v?.removeEventListener(e, hit); };
+  }
+  return { can, state, queue, lists, listTracks, playQueue, playList, subscribe,
+    play: () => player().playVideo(), pause: () => player().pauseVideo(), seek: (to) => player().seekTo(to / 1000, true),
+    next: () => $('.next-button.ytmusic-player-bar').click(), prev: () => $('.previous-button.ytmusic-player-bar').click() };
+}
+if (typeof module !== 'undefined') module.exports = { createAdapter };

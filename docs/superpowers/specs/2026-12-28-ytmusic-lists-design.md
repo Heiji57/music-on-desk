@@ -37,7 +37,9 @@ YouTube Music을 듣는 동안에는 현재 곡만 보인다. 다음 곡과 플�
 - 항목은 두 종류다: `playlistPanelVideoRenderer` 34개, `playlistPanelVideoWrapperRenderer` 16개. 둘 다 처리해야 한다.
 - `ytmusic-app`의 `networkManager.fetch`로 `/browse` `FEmusic_liked_playlists`를 불러 플레이리스트 13개를 받았다. 제목과 그림이 모두 있다.
 - `/browse` `VL<id>`는 한 번에 100곡까지 왔고 이어받기가 필요하다.
-- `/music/get_queue`는 플레이리스트 곡을 빠뜨린다(182곡 중 45곡, 45곡 중 11곡). **플레이리스트를 읽는 데 쓰지 않는다.**
+- `/music/get_queue`는 좋아요 목록에서 258곡 중 165곡만 줬다. **플레이리스트를 읽는 데 쓰지 않는다.**
+- 목록에 적힌 곡 수보다 적게 오는 플레이리스트가 있다(182곡이라는데 이어받기를 끝까지 해도 46곡). YouTube Music이 재생할 수 없는 곡을 보내지 않는 것으로 보인다. 받은 뒤에는 실제로 받은 수를 보여 준다.
+- 라디오(`RD…`)는 이어받다가 빈 응답으로 끝난다.
 - `VLSS…`(나중에 들을 에피소드)는 곡 목록이 아니므로 뺀다.
 
 재생 시험 (사용자 승인 후 실행)
