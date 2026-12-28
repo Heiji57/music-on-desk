@@ -5,7 +5,7 @@ const { YtBridge } = require('../player/ytbridge');
 const { YtMusicPlayer } = require('../player/ytmusic');
 const { Hub } = require('../player/hub');
 
-const CAN = { queue: true, playQueue: true, lists: true, playList: true };
+const CAN = { queue: true, playQueue: true, lists: true, playList: true, shuffle: true, repeat: true };
 class Back extends EventEmitter { sent = []; start() {} stop() { this.stopped = true; } send(...a) { this.sent.push(a[0]); } setAnyChrome(v) { this.any = v; } }
 class Link extends Back {
   status = 'none'; can = {}; items = []; index = -1; asked = []; answers = {};
@@ -107,6 +107,18 @@ const tests = {
     const h = make(), m = new Main(), hub = new Hub(m, h.y, CMDS); h.back.emit('state', sess(FIREFOX)); assert.equal(hub.state().listsFrom, 'spotify'); assert.equal(hub.playlists('t'), 'playlists'); h.back.emit('state', null);
     queued(h); h.link.answers.lists = []; assert.equal(hub.state().listsFrom, 'ytmusic'); assert.deepEqual((await hub.playlists()).map((l) => l.id), ['ytm:queue']); hub.add('x'); hub.search('q'); assert.deepEqual(m.calls.map((c) => c[0]), ['playlists', 'add', 'search']); assert.throws(() => hub.like(), /쓸 수 없어요/);
     hub.source('spotify'); assert.equal(hub.state().listsFrom, 'spotify'); assert.equal(hub.playlists(), 'playlists');
+  },
+  '셔플과 반복은 확장이 할 수 있을 때만, 누르면 바로 바뀐 모양'() {
+    const h = make(), get = () => { const s = h.y.state(); return [s.shuffle, s.repeat, s.can.shuffle, s.can.repeat]; }, say = (x) => h.link.emit('state', sess('extension', { id: 'b', shuffle: false, repeat: 'off', ...x }));
+    queued(h); assert.deepEqual(get(), [false, 'off', true, true]);
+    h.y.shuffle(true); h.y.repeat('all'); assert.deepEqual([get().slice(0, 2), h.link.sent], [[true, 'all'], ['shuffle', 'repeat']]);
+    say(); assert.deepEqual(get().slice(0, 2), [true, 'all'], '방금 누른 것은 옛 상태가 되돌리지 않는다'); say({ shuffle: true, repeat: 'all' }); say({ repeat: 'one' }); assert.deepEqual(get().slice(0, 2), [false, 'one'], '확인된 뒤에는 YouTube Music에서 바꾼 것을 따른다');
+    h.link.up({ queue: true, playQueue: true, lists: true, playList: true }); assert.deepEqual(get().slice(2), [false, false], '옛 확장'); assert.throws(() => h.y.shuffle(true), /쓸 수 없어요/); assert.throws(() => h.y.repeat('all'), /쓸 수 없어요/);
+    h.link.down(); h.back.emit('state', sess(FIREFOX)); assert.deepEqual(get(), [false, 'off', false, false]);
+  },
+  async '위치를 옮긴 직후 셔플을 눌러도 옮긴 위치가 유지된다'() {
+    const h = make(); queued(h); h.y.seek(90000); await new Promise((r) => setTimeout(r, 300)); h.y.shuffle(true); h.link.emit('state', sess('extension', { id: 'b', pos: 500 }));
+    const at = h.y.state().progressMs; assert.ok(at >= 90290 && at < 91000, String(at));
   },
   async '늦게 누른 목록은 id를 보고 제 서비스로 간다'() {
     const h = make(), m = new Main(), hub = new Hub(m, h.y, CMDS); queued(h); h.link.answers.playQueue = { ok: true }; hub.source('spotify');

@@ -25,19 +25,23 @@ function musicOnDeskAdapter(win, { kick = 700, settle = 100 } = {}) {
   // 플레이리스트를 튼 직후에는 selectedItemIndex가 옛 값이다. 항목에 붙은 selected 표시와 재생 중인 곡으로 찾는다
   function locate(q, id) { const at = q.items.findIndex((i) => panel(i)?.selected === true); return at >= 0 && ids(q.items[at]).includes(id) ? at : nearest(q.items, id, q.selectedItemIndex); }
   function position(q) { const id = player()?.getVideoData?.()?.video_id, at = id ? locate(q, id) : -1; return at < 0 ? q.selectedItemIndex : at; }
-  // at: 페이지 대기열에서의 번호. 읽을 수 없는 항목은 빼므로 보이는 순서와 다를 수 있다
+  // 자동재생으로 이어질 곡은 대기열과 따로 들어 있다. 화면에는 대기열 뒤에 이어 붙인 번호로 다룬다. 전체 반복이면 끝에서 처음으로 돌아가 이어지지 않는다
+  const auto = (q) => (q.autoplay !== false && q.repeatMode !== 'ALL' && Array.isArray(q.automixItems) ? q.automixItems : []);
+  const joined = (q) => [...q.items, ...auto(q)];
+  // at: 이어 붙인 번호. 읽을 수 없는 항목은 빼므로 보이는 순서와 다를 수 있다
   function queue() {
     const q = rawQueue();
     if (!q) return { index: -1, items: [] };
-    const now = position(q), items = q.items.flatMap((i, at) => { const p = panel(i); return p?.videoId ? [{ ...track(p), ...seat(i), at }] : []; });
+    const now = position(q), items = joined(q).flatMap((i, at) => { const p = panel(i); return p?.videoId ? [{ ...track(p), ...seat(i), at }] : []; });
     return { index: items.findIndex((t) => t.at === now), items };
   }
+  const MODES = [['off', 'NONE'], ['all', 'ALL'], ['one', 'ONE']], shuffleBtn = () => $('ytmusic-player-bar .shuffle');
   function state() {
-    const p = player(), v = p?.getVideoData?.(), q = rawQueue();
-    if (!v?.video_id) return { track: null, playing: false, positionMs: 0 };
+    const p = player(), v = p?.getVideoData?.(), q = rawQueue(), modes = { shuffle: q?.shuffleEnabled === true, repeat: MODES.find((m) => m[1] === q?.repeatMode)?.[0] || 'off' };
+    if (!v?.video_id) return { track: null, playing: false, positionMs: 0, ...modes };
     const at = q ? locate(q, v.video_id) : -1;
     const t = at >= 0 ? track(panel(q.items[at]), true) : { id: v.video_id, title: v.title || '', artist: v.author || '', durationMs: 0, cover: null };
-    return { track: { ...t, durationMs: Math.round((p.getDuration?.() || 0) * 1000) || t.durationMs }, playing: [1, 3].includes(p.getPlayerState?.()), positionMs: Math.round((p.getCurrentTime?.() || 0) * 1000) };
+    return { track: { ...t, durationMs: Math.round((p.getDuration?.() || 0) * 1000) || t.durationMs }, playing: [1, 3].includes(p.getPlayerState?.()), positionMs: Math.round((p.getCurrentTime?.() || 0) * 1000), ...modes };
   }
 
   // ---- 플레이리스트 ----
@@ -88,8 +92,14 @@ function musicOnDeskAdapter(win, { kick = 700, settle = 100 } = {}) {
   // 막 연 탭에서는 곡만 바뀌고 소리가 나지 않아 한 번 더 부른다
   const ensure = () => win.setTimeout(() => { if (![1, 3].includes(player()?.getPlayerState?.())) player()?.playVideo?.(); }, kick);
   function playQueue({ index, trackId }) {
-    const q = rawQueue(), at = !q ? -1 : ids(q.items[index]).includes(trackId) ? index : nearest(q.items, trackId, index); // 그새 대기열이 바뀌었으면 가장 가까운 같은 곡
+    const q = rawQueue(), all = q ? joined(q) : [];
+    let at = ids(all[index]).includes(trackId) ? index : nearest(all, trackId, index); // 그새 대기열이 바뀌었으면 가장 가까운 같은 곡
     if (at < 0) return { ok: false };
+    if (at >= q.items.length) { // 자동재생 곡은 번호만 바꾸면 소리가 나지 않는다. 페이지가 하듯 대기열로 옮긴 뒤 고른다
+      queueEl().dispatch({ type: 'SHIFT_AUTOPLAY_ITEMS', payload: [all[at]] });
+      at = rawQueue().items.findLastIndex((i) => ids(i).includes(trackId));
+      if (at < 0) return { ok: false };
+    }
     queueEl().dispatch({ type: 'SET_INDEX', payload: at });
     ensure();
     return { ok: true };
@@ -97,8 +107,14 @@ function musicOnDeskAdapter(win, { kick = 700, settle = 100 } = {}) {
   // 필요한 값만 넘긴다. 응답에 든 이동 정보를 그대로 넘기면 대기열이 비었다. setId가 없으면 같은 곡 가운데 첫 번째가 나온다
   function playList({ listId, trackId, setId }) { app().handleNavigationEndpoint({ watchEndpoint: { videoId: trackId, playlistId: listId, ...(setId && { playlistSetVideoId: setId }) } }); ensure(); }
 
+  // 곡을 섞고 되돌리는 일은 페이지의 단추가 한다. 누를 때마다 뒤집히므로 다를 때만 누른다
+  function shuffle(on) { if ((rawQueue()?.shuffleEnabled === true) !== on) shuffleBtn().click(); }
+  function repeat(mode) { const m = MODES.find((x) => x[0] === mode); if (!m) throw new Error('모르는 반복: ' + mode); queueEl().dispatch({ type: 'SET_REPEAT', payload: m[1] }); }
+
   function can() {
-    return { queue: !!rawQueue(), playQueue: !!rawQueue() && typeof queueEl().dispatch === 'function', lists: typeof app()?.networkManager?.fetch === 'function', playList: typeof app()?.handleNavigationEndpoint === 'function' };
+    const q = rawQueue();
+    return { queue: !!rawQueue(), playQueue: !!rawQueue() && typeof queueEl().dispatch === 'function', lists: typeof app()?.networkManager?.fetch === 'function', playList: typeof app()?.handleNavigationEndpoint === 'function',
+      shuffle: typeof q?.shuffleEnabled === 'boolean' && !!shuffleBtn(), repeat: typeof q?.repeatMode === 'string' && typeof queueEl().dispatch === 'function' };
   }
   // 곡·대기열·재생 상태가 바뀌면 알린다. 돌려주는 함수를 부르면 그만둔다
   function subscribe(fn) {
@@ -111,7 +127,7 @@ function musicOnDeskAdapter(win, { kick = 700, settle = 100 } = {}) {
   }
   // 지켜보는 대상. 새로 만들어졌는지 알아볼 때 쓴다
   const targets = () => [player(), queueEl(), $('video')];
-  return { can, targets, state, queue, lists, listTracks, account, playQueue, playList, subscribe,
+  return { can, targets, state, queue, lists, listTracks, account, playQueue, playList, shuffle, repeat, subscribe,
     play: () => player().playVideo(), pause: () => player().pauseVideo(), seek: (to) => player().seekTo(to / 1000, true),
     next: () => $('.next-button.ytmusic-player-bar').click(), prev: () => $('.previous-button.ytmusic-player-bar').click() };
 }

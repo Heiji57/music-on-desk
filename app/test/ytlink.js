@@ -14,7 +14,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mod-link-'));
 const WIN = process.platform === 'win32';
 let n = 0;
 const place = () => (WIN ? `\\\\.\\pipe\\mod-test-${process.pid}-${++n}` : path.join(dir, `s${++n}.sock`));
-const CAN = { queue: true, playQueue: true, lists: true, playList: true };
+const CAN = { queue: true, playQueue: true, lists: true, playList: true, shuffle: true, repeat: true };
 const T = { id: 'a', title: '밤 산책', artist: '하늘정원', durationMs: 245000, cover: 'https://i.ytimg.com/vi/a/544.jpg' };
 
 // 확장 흉내
@@ -58,6 +58,11 @@ const tests = {
     x.say({ t: 'state', track: T, playing: false, positionMs: 4000 }); await until(() => h.last('state').status === 'Paused', '멈춤'); assert.equal(h.art.length, 1, '같은 커버는 다시 받지 않는다');
     x.say({ t: 'queue', index: 1, items: [{ ...T, at: 0 }, { ...T, id: 'b', at: 1 }] }); await until(() => h.link.items.length === 2, '대기열'); assert.deepEqual([h.link.index, h.link.items[1].id, h.link.items[1].at], [1, 'b', 1]);
     x.say({ t: 'state', track: null, playing: false, positionMs: 0 }); await until(() => h.last('state') === null, '곡 없음');
+  },
+  async '셔플과 반복 상태를 받고 바꾸라고 시킨다'() {
+    const h = await make(); live.add(h.link); const x = await join(h.at); const st = async (extra) => { x.say({ t: 'state', track: { ...T, title: JSON.stringify(extra) }, playing: true, positionMs: 0, ...extra }); await until(() => h.last('state')?.title === JSON.stringify(extra), '상태'); return [h.last('state').shuffle, h.last('state').repeat]; };
+    assert.deepEqual(await st({ shuffle: true, repeat: 'one' }), [true, 'one']); assert.deepEqual(await st({}), [false, 'off'], '옛 확장'); assert.deepEqual(await st({ shuffle: 'x', repeat: 'constructor' }), [false, 'off']);
+    x.c.answer = (m) => x.say({ t: 'reply', id: m.id, ok: true }); h.link.send('shuffle', true); h.link.send('repeat', 'all'); h.link.send('seek', 5); await until(() => x.got.length === 3, '명령'); assert.deepEqual(x.got.map((m) => [m.cmd, m.args]), [['shuffle', { on: true }], ['repeat', { mode: 'all' }], ['seek', { ms: 5 }]]);
   },
   async '커버는 유튜브 그림 주소만 받는다'() {
     const h = await make(); live.add(h.link); const x = await join(h.at);

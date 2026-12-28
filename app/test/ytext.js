@@ -46,7 +46,7 @@ const tests = {
   },
   async '페이지를 열면 앱에 인사, 상태, 대기열을 보낸다'() {
     const b = browser(); b.tab(); await wait(20);
-    assert.deepEqual(b.last('hello'), { t: 'hello', protocol: 1, version: '1.2.3', can: { queue: true, playQueue: true, lists: true, playList: true } });
+    assert.deepEqual(b.last('hello'), { t: 'hello', protocol: 1, version: '1.2.3', can: { queue: true, playQueue: true, lists: true, playList: true, shuffle: true, repeat: true } });
     assert.deepEqual([b.last('state').track.id, b.last('state').playing, b.last('queue').index, b.last('queue').items.length], ['a', true, 0, 3]);
     assert.equal(b.app.at(-1).got[0].t, 'hello');
   },
@@ -69,6 +69,11 @@ const tests = {
     b.gone = true; b.app[0].postMessage({ id: 2, cmd: 'show', args: {} }); await wait(20); assert.deepEqual([b.last('reply').id, b.last('reply').ok], [2, false]);
   },
   async '플레이리스트를 틀 때 누른 자리를 넘긴다'() { const b = browser(), w = b.tab(); await wait(20); b.app[0].postMessage({ id: 1, cmd: 'playList', args: { listId: 'PL', trackId: 'v1', setId: 'S1' } }); await wait(20); assert.equal(w.log[0].watchEndpoint.playlistSetVideoId, 'S1'); },
+  async '셔플과 반복을 바꾸면 바로 알린다'() {
+    const b = browser(), w = b.tab(); await wait(20); assert.deepEqual([b.last('state').shuffle, b.last('state').repeat], [false, 'off']);
+    b.app[0].postMessage({ id: 1, cmd: 'shuffle', args: { on: true } }); b.app[0].postMessage({ id: 2, cmd: 'repeat', args: { mode: 'one' } }); await wait(20); w.poke(); await wait(10);
+    assert.deepEqual([b.last('state').shuffle, b.last('state').repeat, b.last('reply').ok], [true, 'one', true]);
+  },
   async '모르는 명령과 실패는 오류로 대답한다'() {
     const b = browser(); b.tab({ fetch: () => ({}) }); await wait(20); const app = b.app[0];
     app.postMessage({ id: 1, cmd: 'constructor', args: {} }); app.postMessage({ id: 2, cmd: 'lists', args: {} }); app.postMessage({ id: 3, cmd: 'subscribe', args: {} }); await wait(20);

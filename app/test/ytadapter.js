@@ -1,7 +1,7 @@
 // YouTube Music 페이지 내부를 읽는 확장의 adapter.js를 확인한다
 const assert = require('node:assert/strict');
 const { createAdapter } = require('../../extension/adapter');
-const { page, plain, marked, row, more } = require('./fixtures/ytm');
+const { page, plain, marked, wrapped, row, more } = require('./fixtures/ytm');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const tests = {
@@ -64,18 +64,44 @@ const tests = {
     assert.deepEqual(go(4, 'x'), [true, 5]); assert.deepEqual(go(1, 'x'), [true, 2]);
     assert.deepEqual(go(0, 'zz'), [false, undefined], '없으면 아무것도 틀지 않는다');
   },
+  '한 곡만 틀어도 자동재생으로 이어질 곡을 다음 곡으로 보여 준다'() {
+    const auto = () => [wrapped('r', 'r-mv', '이어질 곡 1', '윤슬', '3:00'), { automixPreviewVideoRenderer: {} }, plain('s', '이어질 곡 2')], items = () => [plain('a', '1'), plain('b', '2')];
+    const q = createAdapter(page({ items: items(), auto: auto(), selected: 1, video: 'b' })).queue();
+    assert.deepEqual([q.items.map((t) => t.id), q.items.map((t) => t.at), q.index], [['a', 'b', 'r', 's'], [0, 1, 2, 4], 1]);
+    assert.deepEqual(createAdapter(page({ items: items(), auto: auto(), autoplay: false })).queue().items.map((t) => t.id), ['a', 'b'], '자동재생을 끄면 이어지지 않는다');
+  },
+  '자동재생 곡을 누르면 대기열로 옮긴 뒤 튼다'() {
+    const auto = [plain('r', '1'), plain('s', '2'), plain('a', '3')], w = page({ items: [plain('a', '1'), plain('b', '2')], auto }), a = createAdapter(w);
+    assert.deepEqual(a.playQueue({ index: 3, trackId: 's' }), { ok: true });
+    assert.deepEqual(w.log, [{ type: 'SHIFT_AUTOPLAY_ITEMS', payload: [auto[1]] }, { type: 'SET_INDEX', payload: 2 }]);
+    w.log.length = 0; a.playQueue({ index: 4, trackId: 'a' }); assert.deepEqual(w.log, [{ type: 'SHIFT_AUTOPLAY_ITEMS', payload: [auto[2]] }, { type: 'SET_INDEX', payload: 3 }], '대기열에도 있는 곡이면 누른 쪽을 튼다');
+    w.log.length = 0; a.playQueue({ index: 1, trackId: 'b' }); assert.deepEqual(w.log, [{ type: 'SET_INDEX', payload: 1 }]);
+  },
   '플레이리스트 재생에는 두 값만 넘긴다'() { const w = page(); createAdapter(w).playList({ listId: 'PLwork', trackId: 'v3', index: 3 }); assert.deepEqual(w.log, [{ watchEndpoint: { videoId: 'v3', playlistId: 'PLwork' } }]); },
   '두 번 든 곡은 누른 자리까지 알려 준다'() { const w = page(); createAdapter(w).playList({ listId: 'PLwork', trackId: 'v3', setId: 'S3' }); assert.deepEqual(w.log, [{ watchEndpoint: { videoId: 'v3', playlistId: 'PLwork', playlistSetVideoId: 'S3' } }]); },
   async '누른 뒤 소리가 나지 않으면 재생을 한 번 더 부른다'() {
     const w = page({ state: -1 }), a = createAdapter(w, { kick: 20 }); a.playQueue({ index: 1, trackId: 'b' }); await wait(50); assert.equal(w.log.at(-1), 'play');
     const p = page({ state: 1 }), b = createAdapter(p, { kick: 20 }); b.playQueue({ index: 1, trackId: 'b' }); await wait(50); assert.equal(p.log.length, 1);
   },
+  '셔플과 반복을 읽고 바꾼다'() {
+    const w = page(), a = createAdapter(w), now = () => { const s = a.state(); return [s.shuffle, s.repeat]; };
+    assert.deepEqual(now(), [false, 'off']);
+    a.shuffle(true); a.shuffle(true); assert.deepEqual([now()[0], w.log], [true, ['shuffle']], '이미 켜져 있으면 다시 누르지 않는다');
+    a.shuffle(false); assert.equal(now()[0], false); w.log.length = 0;
+    for (const m of ['all', 'one', 'off']) { a.repeat(m); assert.equal(now()[1], m); }
+    assert.deepEqual(w.log, ['ALL', 'ONE', 'NONE'].map((payload) => ({ type: 'SET_REPEAT', payload }))); assert.throws(() => a.repeat('constructor'));
+    assert.deepEqual([createAdapter(page({ drop: ['ytmusic-player-bar .shuffle'] })).can().shuffle, createAdapter(page({ drop: ['ytmusic-player-bar .shuffle'] })).can().repeat], [false, true], '셔플 단추가 없어져도 반복은 된다');
+  },
+  '전체 반복이면 처음으로 돌아가므로 자동재생 곡을 보여 주지 않는다'() {
+    const w = page({ auto: [plain('r', '1')] }), a = createAdapter(w), n = () => a.queue().items.length;
+    assert.equal(n(), 4); a.repeat('all'); assert.equal(n(), 3); a.repeat('one'); assert.equal(n(), 4);
+  },
   '재생 조작'() { const w = page(), a = createAdapter(w); a.play(); a.pause(); a.next(); a.prev(); a.seek(61500); assert.deepEqual(w.log, ['play', 'pause', 'next', 'prev', 'seek 61.5']); },
   '기능을 따로 점검한다'() {
     const can = (o) => createAdapter(page(o)).can();
-    assert.deepEqual(can(), { queue: true, playQueue: true, lists: true, playList: true });
-    assert.deepEqual(can({ drop: ['#queue'] }), { queue: false, playQueue: false, lists: true, playList: true });
-    const w = page(); w.els['ytmusic-app'].networkManager = undefined; assert.deepEqual(createAdapter(w).can(), { queue: true, playQueue: true, lists: false, playList: true });
+    assert.deepEqual(can(), { queue: true, playQueue: true, lists: true, playList: true, shuffle: true, repeat: true });
+    assert.deepEqual(can({ drop: ['#queue'] }), { queue: false, playQueue: false, lists: true, playList: true, shuffle: false, repeat: false });
+    const w = page(); w.els['ytmusic-app'].networkManager = undefined; assert.deepEqual(createAdapter(w).can(), { queue: true, playQueue: true, lists: false, playList: true, shuffle: true, repeat: true });
     const x = page({ drop: ['#queue'] }); assert.deepEqual([createAdapter(x).queue(), createAdapter(x).state().track.title], [{ index: -1, items: [] }, '영상 제목'], '대기열이 깨져도 지금 곡은 나온다');
   },
   async '바뀐 것을 한꺼번에 모아 알리고, 그만둘 수 있다'() {

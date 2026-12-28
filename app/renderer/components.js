@@ -162,7 +162,7 @@
         <button class="art${o.slide ? ' swap-' + half(o.slide) : ''}" data-act="cover" aria-label="초소형으로 접기" title="누르면 초소형으로 접기" style="padding:0;border:0;background:none;cursor:pointer">${disc}${cover(t.cover, '앨범 커버: ' + t.title)}</button>
         <div class="meta${o.slide ? ' slide-' + o.slide : ''}" data-key="${o.toast ? 'toast' : 'song'}">${meta}</div>
         <div class="ctrls">
-          ${y ? '' : shufBtn(o, '')}
+          ${y && !o.can?.shuffle ? '' : shufBtn(o, '')}
           <button class="ib" data-act="prev" aria-label="이전 곡">${I.prev}</button>
           <button class="ib play" data-act="toggle" aria-label="${o.playing ? '일시정지' : '재생'}">${o.playing ? I.pause : I.play}</button>
           <button class="ib" data-act="next" aria-label="다음 곡">${I.next}</button>
@@ -216,11 +216,11 @@
           <div class="times num"><span data-cur>${fmt(o.progress)}</span><span>${t.durationMs ? fmt(t.durationMs) : '-:--'}</span></div>
         </div>
         <div class="main-ctrls">
-          ${y ? gap : shufBtn(o, ' md')}
+          ${y && !o.can?.shuffle ? gap : shufBtn(o, ' md')}
           <button class="ib md" data-act="prev" aria-label="이전 곡">${I.prev}</button>
           <button class="ib play lg" data-act="toggle" aria-label="${o.playing ? '일시정지' : '재생'}">${o.playing ? I.pause : I.play}</button>
           <button class="ib md" data-act="next" aria-label="다음 곡">${I.next}</button>
-          ${y ? gap : `<button class="ib md${rep !== 'off' ? ' on' : ''}" data-act="repeat" aria-label="${rep === 'one' ? '한 곡 반복' : rep === 'all' ? '전체 반복' : '반복 꺼짐'}" title="반복">${rep === 'one' ? I.repeatOne : I.repeat}</button>`}
+          ${y && !o.can?.repeat ? gap : `<button class="ib md${rep !== 'off' ? ' on' : ''}" data-act="repeat" aria-label="${rep === 'one' ? '한 곡 반복' : rep === 'all' ? '전체 반복' : '반복 꺼짐'}" title="반복">${rep === 'one' ? I.repeatOne : I.repeat}</button>`}
         </div>`;
     }
     const vol = o.muted ? 0 : o.volume;
