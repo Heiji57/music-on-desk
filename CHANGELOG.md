@@ -2,6 +2,16 @@
 
 누가 무엇을 만들었는지 함께 적습니다. 날짜는 한국 시간입니다.
 
+## 다음 버전
+
+2026-12-28 · [Heiji57](https://github.com/Heiji57)
+
+- YouTube Music의 **다음 곡**과 **내 플레이리스트**를 보고, 눌러서 바로 틀 수 있습니다. 함께 들어 있는 Chrome 확장이 이 일을 합니다. Fedora용 rpm은 확장까지 함께 설치하며, 설치한 뒤 Chrome을 한 번 다시 켜야 합니다. Windows와 Linux용 tar.gz는 `extension` 폴더를 브라우저에 한 번 직접 넣습니다. 방법은 [README](README.md#chrome-확장)에 있습니다.
+- 확장이 연결된 동안에는 평소 쓰는 Chrome 탭이 그대로 연결되고, 다른 사이트의 소리가 YouTube Music으로 보이지 않습니다. 확장은 `music.youtube.com`만 읽고, 읽은 것은 이 PC의 앱에만 보냅니다. 확장이 없으면 전과 같이 동작합니다.
+- 설정에 **기본 앱**을 추가했습니다. 앱을 켰을 때 Spotify와 YouTube Music 가운데 어느 쪽을 보여 줄지 고릅니다.
+- Spotify·YouTube Music 아이콘을 누르면 다른 쪽이 꺼져 있어도 항상 바뀝니다. YouTube Music이 꺼져 있으면 **YouTube Music 열기** 버튼이 나옵니다.
+- Windows에서는 아직 켜 보지 못해 확장 연결은 **시험 중**입니다.
+
 ## [0.3.9](https://github.com/vikira12/music-on-desk/releases/tag/v0.3.9)
 
 2026-12-24 · [vikira12](https://github.com/vikira12)

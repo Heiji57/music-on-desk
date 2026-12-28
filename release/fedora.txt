@@ -17,7 +17,10 @@ music on desk - Fedora용(.rpm), 시험 중
 [자동 시작] 앱의 설정에서 "PC를 켤 때 자동 시작"을 켭니다.
 [단축키] 앱을 켜 둔 채 설정 > 키보드 > 사용자 지정 단축키에 등록합니다.
    music-on-desk --toggle   (--next, --prev, --fold, --volup, --voldown도 됩니다)
-[YouTube Music] Firefox는 music.youtube.com 탭에서 곡을 틀면 그 곡을 보여 주고
+[YouTube Music] Google Chrome용 확장이 함께 설치됩니다. 설치한 뒤 Chrome을 완전히 닫았다가
+   다시 열고 music.youtube.com에서 곡을 틀면, 다음 곡과 내 플레이리스트를 보고 눌러서 틀 수 있습니다.
+   연결되었는지는 앱 설정 아래쪽의 "Chrome 확장"에서 볼 수 있습니다.
+[확장 없이 쓸 때] Firefox는 music.youtube.com 탭에서 곡을 틀면 그 곡을 보여 주고
    재생·멈춤·이전·다음을 조종합니다. Chrome은 아래처럼 띄운 전용 창에서 됩니다.
    google-chrome --user-data-dir="$HOME/.config/youtube-music" --app=https://music.youtube.com
    평소 쓰는 Chrome의 탭은 앱 설정 맨 아래의 "Chrome 탭도 연결"을 켜야 연결됩니다.
