@@ -1,22 +1,27 @@
 // YouTube Music 리모컨. YouTube Music에는 재생을 조종하는 공식 API가 없어, YouTube Music을 튼 앱이나 브라우저가 운영체제에 알려 주는 재생 상태를 받아 쓴다.
-// 그래서 곡 정보와 재생·멈춤·이전·다음·이동만 된다. 플레이리스트·좋아요·셔플·음량은 YouTube Music 앱에서 한다
+// 그래서 곡 정보와 재생·멈춤·이전·다음·이동만 된다. Chrome 확장(extension/)이 붙어 있으면 다음 곡과 플레이리스트도 보고 튼다. 좋아요·셔플·음량은 YouTube Music 앱에서 한다
 const { EventEmitter } = require('node:events');
+const { track, list } = require('./ytlink');
 
-const NO = '!YouTube Music에서는 쓸 수 없어요';
+const NO = '!YouTube Music에서는 쓸 수 없어요', BROKEN = '!YouTube Music이 바뀌어 목록을 읽지 못해요', MOVED = '!목록이 바뀌었어요. 다시 눌러 주세요';
+// 목록 id에는 앞에 이것을 붙인다. 화면을 바꾸는 사이 늦게 누른 것도 id만 보고 제 서비스로 보낸다
+const PRE = 'ytm:', QUEUE = PRE + 'queue', KEEP = 120000;
 
 class YtMusicPlayer extends EventEmitter {
-  // deps: bridge(Windows는 Smtc, 리눅스는 YtMpris: 'state'·'thumb' 이벤트, start, stop, send), image(Buffer) → { cover, colors } | null
+  // deps: bridge(YtBridge. 그 밑의 Smtc·YtMpris·YtLink도 쓰는 법이 같다: 'state'·'thumb' 이벤트, start, stop, send), image(Buffer) → { cover, colors } | null
   constructor(deps = {}) {
     super();
     this.bridge = deps.bridge || null;
     this.image = deps.image || (() => null);
-    this.sess = null; this.art = null; this.pin = null;
+    this.sess = null; this.art = null; this.pin = null; this.rev = 0; this.broken = false; this.cache = new Map(); // cache: 받아 둔 플레이리스트와 곡
     this.s = { track: null, playing: false, progressMs: 0, at: Date.now() };
   }
   start() {
     if (!this.bridge) return;
     this.bridge.on('state', (s) => this.feed(s));
     this.bridge.on('thumb', (t) => this.thumb(t));
+    this.bridge.on('queue', () => { this.rev++; if (this.present) this.emit('state', this.state()); });
+    this.bridge.on('link', () => { this.cache.clear(); this.broken = false; this.rev++; this.emit('state', this.state()); });
     this.bridge.start();
   }
   stop() { this.bridge?.stop(); }
@@ -25,9 +30,9 @@ class YtMusicPlayer extends EventEmitter {
 
   position() { const s = this.s, d = s.track?.durationMs || Infinity; return s.track ? Math.max(0, Math.min(d, s.progressMs + (s.playing ? Date.now() - s.at : 0))) : 0; }
   state() {
-    const s = this.s;
+    const s = this.s, l = this.lists;
     return { source: 'ytmusic', status: 'ready', demo: false, track: s.track, playing: s.playing, progressMs: this.position(), at: Date.now(),
-      shuffle: false, smart: false, repeat: 'off', volume: 0, muted: false, liked: false, context: { listId: null }, can: { next: !!this.sess?.next, prev: !!this.sess?.prev, seek: !!(this.sess?.seek && s.track?.durationMs) } };
+      shuffle: false, smart: false, repeat: 'off', volume: 0, muted: false, liked: false, context: { listId: l?.items.length ? QUEUE : null }, link: this.bridge?.status || 'none', queueRev: this.rev, can: { lists: !!l?.can.lists && !this.broken, queue: !!l?.can.queue, next: !!this.sess?.next, prev: !!this.sess?.prev, seek: !!(this.sess?.seek && s.track?.durationMs) } };
   }
   // 운영체제가 알려 준 상태. 앱이 꺼졌거나 아직 곡이 없으면 null
   feed(sess) {
@@ -35,7 +40,8 @@ class YtMusicPlayer extends EventEmitter {
     this.sess = sess && sess.title ? sess : null;
     if (!this.sess) { this.art = null; this.pin = null; Object.assign(this.s, { track: null, playing: false, progressMs: 0, at: now }); if (was) this.emit('state', this.state()); return; }
     const playing = sess.status === 'Playing', fresh = sess.at > 0 && sess.at <= now + 5000 && now - sess.at < 6 * 3600000; // 위치를 잰 때를 알려 주지 않는 앱도 있다
-    const id = `ytm:${sess.title}\n${sess.artist}`, same = was?.id === id;
+    const id = sess.id || `ytm:${sess.title}\n${sess.artist}`, // 확장은 곡 id를 알려 준다. 목록의 곡과 맞춰 볼 수 있다
+      same = was?.id === id;
     const next = {
       // 커버는 곡 제목보다 늦게 온다. 새 커버가 올 때까지는 보이던 것을 둔다(같은 앨범이면 그대로 맞다)
       track: { id, title: sess.title, artist: sess.artist || '', durationMs: sess.end > 0 ? sess.end : 0, cover: this.art?.cover || null, colors: this.art?.colors || null, explicit: false },
@@ -66,6 +72,52 @@ class YtMusicPlayer extends EventEmitter {
     this.pin = { ...patch, at: Date.now(), until: Date.now() + 2500 };
     Object.assign(this.s, { progressMs: this.position(), at: Date.now() }, patch);
     this.emit('state', this.state());
+  }
+
+  // ---- 목록 (확장이 있을 때만) ----
+  get lists() { return this.bridge?.lists || null; }
+  // 지금 곡부터 뒤로
+  upcoming() { const l = this.lists; return l ? l.items.slice(Math.max(0, l.index)) : []; }
+  keep(key, fresh, get) { // 잠깐은 받아 둔 것을 쓴다
+    const c = this.cache.get(key);
+    if (c && !fresh && Date.now() - c.at < KEEP) return c.p;
+    const p = get(); this.cache.set(key, { at: Date.now(), p });
+    p.catch(() => { if (this.cache.get(key)?.p === p) this.cache.delete(key); });
+    return p;
+  }
+  setBroken(on) { if (this.broken !== on) { this.broken = on; this.emit('state', this.state()); } }
+  async playlists(_trackId, fresh) {
+    const l = this.lists, up = this.upcoming(), queue = up.length ? [{ id: QUEUE, name: '다음 재생', count: up.length, cover: up[0].cover, own: false, pinned: true }] : [];
+    if (!l?.can.lists) { if (queue.length) return queue; throw new Error(BROKEN); }
+    try {
+      const mine = await this.keep('lists', fresh, async () => { const r = await l.request('lists'); if (!Array.isArray(r)) throw new Error(BROKEN); return r.map(list).filter(Boolean); });
+      this.setBroken(false);
+      return [...queue, ...mine.map(({ liked, ...x }) => ({ ...x, id: PRE + x.id, own: false, pinned: liked }))];
+    } catch (e) {
+      this.setBroken(e.message === BROKEN);
+      if (!queue.length) throw e;
+      return queue; // 플레이리스트가 안 돼도 다음 곡은 보여 준다
+    }
+  }
+  async playlistTracks(id) {
+    if (id === QUEUE) return this.upcoming();
+    const l = this.lists;
+    if (!l) throw new Error('!YouTube Music이 응답하지 않아요');
+    return this.keep(id, false, async () => { const r = await l.request('listTracks', { listId: id.slice(PRE.length) }); if (!Array.isArray(r)) throw new Error(BROKEN); return r.map(track).filter(Boolean); });
+  }
+  async nextTracks() { return this.upcoming().slice(1); }
+  async upNext() { return (await this.nextTracks()).map((t) => t.id); }
+  // index: 화면에 보인 순서의 번호, trackId: 그 자리의 곡
+  async playList(id, index = 0, _posMs, trackId) {
+    const l = this.lists;
+    if (!l) throw new Error('!YouTube Music이 응답하지 않아요');
+    if (id !== QUEUE) {
+      const want = trackId || (await this.playlistTracks(id))[index]?.id;
+      if (!want) throw new Error('!재생할 수 있는 곡이 없어요');
+      return l.request('playList', { listId: id.slice(PRE.length), trackId: want });
+    }
+    const up = this.upcoming(), same = up.map((t, i) => [t, i]).filter(([t]) => t.id === trackId).sort((a, b) => Math.abs(a[1] - index) - Math.abs(b[1] - index))[0];
+    if (!same || (await l.request('playQueue', { index: same[0].at, trackId }))?.ok === false) throw new Error(MOVED);
   }
 
   // ---- 조작 ----

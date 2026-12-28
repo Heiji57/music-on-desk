@@ -1,9 +1,10 @@
 // Spotify(연결 전에는 가짜 플레이어)와 YouTube Music을 한 플레이어처럼 묶는다. 방금 재생을 시작한 쪽을 화면에 보여 주고 조종한다.
 // 둘 다 쉬면 설정에서 고른 기본 앱을 보여 준다.
-// YouTube Music은 재생·멈춤·이전·다음·이동만 되므로, 플레이리스트·검색 같은 나머지 명령은 늘 Spotify로 간다
+// 플레이리스트와 다음 곡은 Chrome 확장이 있으면 보이는 쪽 것을 쓴다. 검색·담기 같은 나머지 명령은 늘 Spotify로 간다
 const { EventEmitter } = require('node:events');
 
-const PLAYBACK = ['toggle', 'next', 'prev', 'seek'], SPOTIFY_ONLY = ['shuffle', 'repeat', 'volume', 'mute', 'like'], STARTS = ['playList', 'playSorted', 'playTrack'];
+const PLAYBACK = ['toggle', 'next', 'prev', 'seek'], SPOTIFY_ONLY = ['shuffle', 'repeat', 'volume', 'mute', 'like'], STARTS = ['playSorted', 'playTrack'], LISTS = ['playlists', 'nextTracks', 'upNext'];
+const ofYtm = (id) => typeof id === 'string' && id.startsWith('ytm:'); // YouTube Music의 목록 id
 
 class Hub extends EventEmitter {
   // main: SpotifyPlayer 또는 MockPlayer, ytm: YtMusicPlayer, commands: 화면에서 부를 수 있는 메서드 이름
@@ -16,6 +17,9 @@ class Hub extends EventEmitter {
       if (c in this) continue; // source처럼 여기서 직접 하는 명령
       if (PLAYBACK.includes(c)) this[c] = (...a) => this[this.cur][c](...a);
       else if (SPOTIFY_ONLY.includes(c)) this[c] = (...a) => (this.cur === 'ytm' ? this.ytm : this.main)[c](...a); // YouTube Music 쪽은 '쓸 수 없어요'라고 알려 준다
+      else if (LISTS.includes(c)) this[c] = (...a) => (this.listsFrom === 'ytmusic' ? this.ytm : this.main)[c](...a);
+      else if (c === 'playlistTracks') this[c] = (id, ...a) => (ofYtm(id) ? this.ytm : this.main)[c](id, ...a);
+      else if (c === 'playList') this[c] = (id, ...a) => { ofYtm(id) ? this.toYtm() : this.toSpotify(); return (ofYtm(id) ? this.ytm : this.main)[c](id, ...a); };
       else if (STARTS.includes(c)) this[c] = (...a) => { this.toSpotify(); return this.main[c](...a); };
       else this[c] = (...a) => this.main[c](...a);
     }
@@ -31,6 +35,8 @@ class Hub extends EventEmitter {
   sleep(on) { this.main.sleep?.(on); }
   simulate(s) { this.main.simulate(s); }
 
+  // 목록 화면에 보여 줄 플레이리스트가 어느 쪽 것인지
+  get listsFrom() { return this.cur === 'ytm' && this.ytm.present && this.ytm.lists ? 'ytmusic' : 'spotify'; }
   // 재생 중인지. 가짜 플레이어는 늘 재생 중이라 치지 않는다
   mainOn(m) { return !this.main.demo && m.status === 'ready' && !!m.playing; }
   changed() {
@@ -51,7 +57,7 @@ class Hub extends EventEmitter {
     this.emit('state', this.state(m));
   }
   state(m = this.main.state()) {
-    const both = { sources: ['spotify', 'ytmusic'], ytmOn: this.ytm.present };
+    const both = { listsFrom: this.listsFrom, sources: ['spotify', 'ytmusic'], ytmOn: this.ytm.present };
     if (this.cur !== 'ytm') return { ...m, source: 'spotify', ...both };
     // 설정 화면의 계정 칸은 YouTube Music을 듣는 중에도 Spotify 연결 상태를 보여 준다
     return { ...this.ytm.state(), ...(this.ytm.present ? {} : { status: 'ytoff', track: null, playing: false }), user: m.user, spotify: { status: m.status, demo: !!m.demo }, ...both };
@@ -72,6 +78,11 @@ class Hub extends EventEmitter {
   toSpotify() {
     try { this.ytm.pause(); } catch (e) { console.error('YouTube Music 멈춤', e.message); }
     if (this.cur !== 'main') this.source('spotify');
+  }
+  // 반대로 YouTube Music 곡을 틀면 Spotify를 멈춘다
+  toYtm() {
+    if (this.mainOn(this.main.state())) Promise.resolve().then(() => this.main.toggle()).catch((e) => console.error('Spotify 멈춤', e.message));
+    if (this.cur !== 'ytm') this.source('ytmusic');
   }
 }
 module.exports = { Hub };
