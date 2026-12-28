@@ -108,6 +108,8 @@ async function main() {
   win.webContents.sendInputEvent({ type: 'mouseMove', x: 3, y: 3 }); await wait(500);
   ok('마우스를 올리기 전에는 펼치기·닫기 숨김', (await hovShown()) === 0, String(await hovShown()));
   await move('.bar .title'); await wait(500);
+  { const r = await js(`(() => { const b = (s) => { const r = document.querySelector('.bar ' + s).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }; const p = document.querySelector('.bar').getBoundingClientRect(); return { bar: [p.left, p.top, p.right, p.bottom], e: b('[data-act="expand"]'), c: b('[data-act="close"]'), play: b('.ctrls .play'), like: b('.ctrls .ib:last-child svg') }; })()`);
+    ok('펼치기·닫기가 오른쪽 위에 나란히 있고 재생 버튼과 겹치지 않음', r.e[1] === r.c[1] && r.e[2] <= r.c[0] && r.bar[2] - r.c[2] < 12 && r.c[1] - r.bar[1] < 12 && r.e[3] <= r.play[1] && r.c[3] <= r.like[1], JSON.stringify(r)); }
   ok('마우스를 올리면 펼치기·닫기 표시', (await hovShown()) > 0.95 && (await js(`document.querySelector('.hov').offsetWidth`)) >= 20, String(await hovShown()));
   await shot('02-bar-hover');
 

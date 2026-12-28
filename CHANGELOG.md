@@ -10,6 +10,7 @@
 - 확장이 연결된 동안에는 평소 쓰는 Chrome 탭이 그대로 연결되고, 다른 사이트의 소리가 YouTube Music으로 보이지 않습니다. 확장은 `music.youtube.com`만 읽고, 읽은 것은 이 PC의 앱에만 보냅니다. 확장이 없으면 전과 같이 동작합니다.
 - 설정에 **기본 앱**을 추가했습니다. 앱을 켰을 때 Spotify와 YouTube Music 가운데 어느 쪽을 보여 줄지 고릅니다.
 - Spotify·YouTube Music 아이콘을 누르면 다른 쪽이 꺼져 있어도 항상 바뀝니다. YouTube Music이 꺼져 있으면 **YouTube Music 열기** 버튼이 나옵니다.
+- 작은 바의 펼치기·닫기 버튼을 오른쪽 위에 나란히 두고, YouTube Music 아이콘을 실제 로고로 바꿨습니다.
 - Windows에서는 아직 켜 보지 못해 확장 연결은 **시험 중**입니다.
 
 ## [0.3.9](https://github.com/vikira12/music-on-desk/releases/tag/v0.3.9)

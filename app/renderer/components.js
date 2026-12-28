@@ -39,7 +39,8 @@
     error: S('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5"/><circle cx="12" cy="16.3" r="1" fill="currentColor" stroke="none"/>'),
     spinner: '<svg class="spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7.5" stroke-opacity=".25"/><path d="M19.5 12A7.5 7.5 0 0 0 12 4.5"/></svg>',
     emptySearch: S('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.3-4.3M8.5 11h5"/>'),
-    ytm: S('<circle cx="12" cy="12" r="8.7"/><path d="M10.2 8.6v6.8l5.6-3.4z" fill="currentColor" stroke="none"/>')
+    // YouTube Music 로고: 색을 바꾸지 않고 그대로 쓴다
+    ytm: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#fff"/><path fill="#f00" d="M12 0C5.376 0 0 5.376 0 12s5.376 12 12 12 12-5.376 12-12S18.624 0 12 0zm0 19.104c-3.924 0-7.104-3.18-7.104-7.104S8.076 4.896 12 4.896s7.104 3.18 7.104 7.104-3.18 7.104-7.104 7.104zm0-13.332c-3.432 0-6.228 2.796-6.228 6.228S8.568 18.228 12 18.228s6.228-2.796 6.228-6.228S15.432 5.772 12 5.772zM9.684 15.54V8.46L15.816 12l-6.132 3.54z"/></svg>'
   };
 
   const MSG = {
@@ -136,7 +137,7 @@
         ? `<div class="inline-toast txt">${I[o.toast.icon] || I.added}<span>${esc(o.toast.text)}</span></div><div class="sub txt">${srcMark(o)}<span>${esc(t.title)} · ${esc(t.artist)}</span></div>`
         : `<div class="title txt" title="${esc(t.title)}">${titleText(t, o.slide, o.shift)}${badge(t)}</div><div class="sub txt">${srcMark(o)}${eq(o.playing)}<span>${esc(t.artist)}</span></div>`;
       const y = ytm(o), seek = y && !o.can?.seek ? '' : ' data-slide="seek" role="slider" aria-label="재생 위치"'; // YouTube Music은 셔플·좋아요를 다른 앱에서 바꿀 수 없어 버튼을 두지 않는다
-      // 펼치기·닫기(.hov)는 맨 오른쪽. 자리를 미리 잡아 두어 마우스를 올려도 컨트롤이 밀리지 않는다
+      // 펼치기·닫기(.hov)는 오른쪽 위에 나란히. 컨트롤과 따로 떠 있어 마우스를 올려도 컨트롤이 밀리지 않는다
       body = `
         <button class="art${o.slide ? ' swap-' + half(o.slide) : ''}" data-act="cover" aria-label="초소형으로 접기" title="누르면 초소형으로 접기" style="padding:0;border:0;background:none;cursor:pointer">${disc}${cover(t.cover, '앨범 커버: ' + t.title)}</button>
         <div class="meta${o.slide ? ' slide-' + o.slide : ''}" data-key="${o.toast ? 'toast' : 'song'}">${meta}</div>
