@@ -126,7 +126,7 @@ YouTube Music에서 곡을 틀면 music on desk가 그 곡을 보여 주고 조�
 - YouTube Music에서 회색으로 나오는 **재생할 수 없는 곡**은 여기서도 흐리게 보이고 눌리지 않습니다. 플레이리스트를 틀면 재생할 수 있는 첫 곡부터 나옵니다.
 - **플레이리스트를 불러오지 못하면** 몇 초 뒤 자동으로 다시 불러옵니다(세 번까지). 그동안 지금 재생목록은 그대로 쓸 수 있습니다.
 
-> **시험 중:** Fedora의 Chrome과 실제 YouTube Music에서 확장을 거쳐 재생되는 것을 확인했습니다. Windows에서는 아직 켜 보지 못했습니다. 써 보고 되는지, 안 되는지 [이슈](https://github.com/vikira12/music-on-desk/issues)로 알려 주시면 고치겠습니다.
+> **시험 중:** Fedora의 Chrome과 실제 YouTube Music에서 확장을 거쳐 재생되는 것을 확인했습니다. Windows에서는 실제 Chrome·Edge에 흉내 낸 페이지를 띄워 확인했고, 실제 YouTube Music으로는 아직 확인하지 못했습니다. 써 보고 되는지, 안 되는지 [이슈](https://github.com/vikira12/music-on-desk/issues)로 알려 주시면 고치겠습니다.
 
 ### 기본 앱과 전환
 
@@ -231,7 +231,7 @@ Windows의 Git Bash나 WSL에서는 `app/run.sh`를 쓰면 Windows 쪽으로 복
 |---|---|
 | [vikira12](https://github.com/vikira12) | 앱 기획과 개발, 화면 디자인, Spotify 연결, 멜론 가져오기, 구독 알림, YouTube Music 리모컨(Windows), 음량 단축키, Windows·Linux 지원과 배포 |
 | [yunho09](https://github.com/yunho09) | Linux(GNOME) 창 동작 개선, 곡 정렬, 플레이리스트 순서 바꾸기, 가로 바 목록, 긴 플레이리스트 읽기, 바 셔플 버튼, 로그인 유지 보강, 재생 중 GPU 사용 줄이기, 정렬한 순서대로 재생, 실제 다음 곡 표시, 곡 넘김 반응 개선, 초소형 멈춤 버튼, 버튼 클릭 씹힘 수정, 재생 오류 대처, Linux 요청 줄이기, 정렬 재생 중 목록 이탈 수정, Linux에서 YouTube Music 조종 ([PR #1](https://github.com/vikira12/music-on-desk/pull/1), [PR #2](https://github.com/vikira12/music-on-desk/pull/2), [PR #3](https://github.com/vikira12/music-on-desk/pull/3), [PR #4](https://github.com/vikira12/music-on-desk/pull/4), [PR #5](https://github.com/vikira12/music-on-desk/pull/5), [PR #6](https://github.com/vikira12/music-on-desk/pull/6), [PR #7](https://github.com/vikira12/music-on-desk/pull/7), [PR #8](https://github.com/vikira12/music-on-desk/pull/8), [PR #9](https://github.com/vikira12/music-on-desk/pull/9), [PR #10](https://github.com/vikira12/music-on-desk/pull/10)) |
-| [Heiji57](https://github.com/Heiji57) | Spotify 없이 YouTube Music만 쓰는 화면(가짜 곡 대신 안내), Linux에서 Chrome 탭·설치한 앱 기본 연결, 투명도 바 위치 맞춤 |
+| [Heiji57](https://github.com/Heiji57) | Spotify 없이 YouTube Music만 쓰는 화면(가짜 곡 대신 안내), Linux에서 Chrome 탭·설치한 앱 기본 연결, 투명도 바 위치 맞춤, Chrome 확장으로 YouTube Music의 재생목록·플레이리스트·셔플·반복, 기본 앱 설정과 아이콘 전환 ([PR #11](https://github.com/vikira12/music-on-desk/pull/11), [PR #12](https://github.com/vikira12/music-on-desk/pull/12)) |
 
 버전별 자세한 내용은 [변경 내역](CHANGELOG.md)에 있습니다.
 

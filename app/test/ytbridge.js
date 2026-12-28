@@ -16,8 +16,9 @@ class Link extends Back {
 const sess = (app, x = {}) => ({ app, id: app === 'extension' ? 'a' : undefined, status: 'Playing', title: app, artist: '가수', pos: 0, end: 200000, at: Date.now(), next: true, prev: true, seek: true, ...x });
 const CHROME = 'org.mpris.MediaPlayer2.chromium.instance4242', FIREFOX = 'org.mpris.MediaPlayer2.firefox.instance_1_23', PWA = 'Chrome._crx_cinhimbnkkghhklpknlkffjgod';
 const song = (id, at) => ({ id, title: '곡 ' + id, artist: '가수', durationMs: 1000, cover: null, at });
-function make(retry = []) {
-  const link = new Link(), back = new Back(), b = new YtBridge({ link, fallback: back }), y = new YtMusicPlayer({ bridge: b, retry }), seen = [];
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+function make(retry = [], hold = 30) {
+  const link = new Link(), back = new Back(), b = new YtBridge({ link, fallback: back, hold }), y = new YtMusicPlayer({ bridge: b, retry }), seen = [];
   b.on('state', (s) => seen.push(s)); y.start();
   return { link, back, b, y, seen, now: () => seen.at(-1)?.title ?? null };
 }
@@ -34,8 +35,13 @@ const tests = {
     const h = make(); h.link.pids = [1]; h.link.up(); h.back.emit('state', sess(CHROME)); assert.equal(h.now(), CHROME); h.link.emit('state', sess('extension', { status: 'Paused' })); assert.equal(h.now(), CHROME); h.link.emit('state', sess('extension')); assert.equal(h.now(), 'extension');
     assert.deepEqual([h.back.hide(CHROME), h.back.hide(CHROME.replace('4242', '1')), h.back.hide(FIREFOX)], [false, true, false]); h.link.down(); assert.equal(h.back.hide(CHROME.replace('4242', '1')), false);
   },
-  'Windows: 제목이 같으면 같은 곡으로 보고, 다르면 다른 프로필의 것으로 본다'() {
-    const h = make(); h.link.up(); h.link.emit('state', sess('extension', { title: '밤 산책', status: 'Paused' })); h.back.emit('state', sess(PWA, { title: '밤 산책' })); assert.equal(h.seen.at(-1).app, 'extension'); h.back.emit('state', sess(PWA, { title: '다른 곡' })); assert.equal(h.now(), '다른 곡');
+  async 'Windows: 제목이 같으면 같은 곡으로 보고, 다르면 조금 뒤 다른 프로필의 것으로 본다'() {
+    const h = make(); h.link.up(); h.link.emit('state', sess('extension', { title: '밤 산책', status: 'Paused' })); h.back.emit('state', sess(PWA, { title: '밤 산책' })); assert.equal(h.seen.at(-1).app, 'extension'); h.back.emit('state', sess(PWA, { title: '다른 곡' })); assert.equal(h.now(), '밤 산책'); await wait(60); assert.equal(h.now(), '다른 곡');
+  },
+  async 'Windows: 곡이 넘어가는 순간에는 확장을 계속 본다'() {
+    const h = make(), A = { id: 'a', title: '곡 a' }, B = { id: 'b', title: '곡 b' }, from = []; h.link.up(); h.link.emit('state', sess('extension', A)); h.back.emit('state', sess(PWA, A)); h.b.on('state', (s) => from.push([s.app, s.title, s.status]));
+    h.link.emit('state', sess('extension', { ...B, status: 'Paused' })); h.back.emit('state', sess(PWA, { ...A, pos: 1 })); await wait(10); h.link.emit('state', sess('extension', B)); await wait(60); h.back.emit('state', sess(PWA, B));
+    assert.deepEqual(from, [['extension', '곡 b', 'Paused'], ['extension', '곡 b', 'Playing']]); assert.ok(h.b.lists);
   },
   'Firefox가 재생 중이고 확장 쪽이 쉬면 Firefox'() {
     const h = make(); h.link.up(); h.link.emit('state', sess('extension', { status: 'Paused' })); h.back.emit('state', sess(FIREFOX)); assert.equal(h.now(), FIREFOX); h.b.send('pause'); assert.deepEqual([h.back.sent, h.link.sent], [['pause'], []]); assert.equal(h.y.state().can.lists, false, 'Firefox의 대기열은 모른다');

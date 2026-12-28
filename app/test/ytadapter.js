@@ -96,6 +96,13 @@ const tests = {
     const w = page({ auto: [plain('r', '1')] }), a = createAdapter(w), n = () => a.queue().items.length;
     assert.equal(n(), 4); a.repeat('all'); assert.equal(n(), 3); a.repeat('one'); assert.equal(n(), 4);
   },
+  async '누르고 바로 멈추면 다시 틀지 않는다'() {
+    for (const go of [(a) => a.playQueue({ index: 1, trackId: 'b' }), (a) => a.playList({ listId: 'PLwork', trackId: 'v3' })]) { const w = page({ state: 2 }), a = createAdapter(w, { kick: 20 }); go(a); a.pause(); await wait(50); assert.equal(w.log.at(-1), 'pause'); }
+  },
+  async '창이 가려지면 기다리지 않고 바로 알린다'() {
+    const w = page(), a = createAdapter(w, { settle: 20 }); let n = 0; const off = a.subscribe(() => n++), change = () => w.subs.forEach((f) => f());
+    change(); change(); assert.equal(n, 0); await wait(50); assert.equal(n, 1, '보이는 창에서는 모아서 한 번'); change(); w.document.hidden = true; change(); assert.equal(n, 2); await wait(50); assert.equal(n, 2); off(); change(); assert.equal(n, 2);
+  },
   '재생 조작'() { const w = page(), a = createAdapter(w); a.play(); a.pause(); a.next(); a.prev(); a.seek(61500); assert.deepEqual(w.log, ['play', 'pause', 'next', 'prev', 'seek 61.5']); },
   '기능을 따로 점검한다'() {
     const can = (o) => createAdapter(page(o)).can();

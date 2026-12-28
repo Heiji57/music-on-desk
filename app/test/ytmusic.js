@@ -5,7 +5,7 @@ const { EventEmitter } = require('node:events');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
+const { execFileSync, spawn } = require('node:child_process');
 const { Smtc, YT_MUSIC, build } = require('../player/smtc');
 const { YtMusicPlayer } = require('../player/ytmusic');
 const { Hub } = require('../player/hub');
@@ -174,11 +174,12 @@ const sess = (x) => ({ app: 'Chrome._crx_cinhimbnkkghhklpknlkffjgod', status: 'P
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   }
   console.log('PASS  YouTube Music 리모컨 · Spotify와 묶기' + (process.platform === 'win32' ? ' · Windows 도우미' : ''));
-  if (process.platform === 'win32') { // 확장의 중계(ythost.cs)를 만들어 실제 파이프로 주고받는다. 앱을 끄고 시험해야 한다
-    const { YtLink } = require('../player/ytlink'), { encode, decoder } = require('../player/frame');
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mod-ythost-')), link = new YtLink({ art: async () => null });
+  if (process.platform === 'win32') { // 확장의 중계(ythost.cs)를 만들어 실제 파이프로 주고받는다. 켜져 있는 앱에 붙지 않게 다른 이름을 쓴다
+    const { YtLink } = require('../player/ytlink'), { encode, decoder, endpoint } = require('../player/frame');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mod-ythost-')), MOD_LINK = `\\\\.\\pipe\\mod-test-${process.pid}`, env = { ...process.env, MOD_LINK }, link = new YtLink({ path: MOD_LINK, art: async () => null });
     try {
-      const exe = await build(dir, { source: path.join(__dirname, '../player/ythost.cs'), name: 'ythost', refs: [] }), go = () => spawn(exe, ['chrome-extension://x/'], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+      const exe = await build(dir, { source: path.join(__dirname, '../player/ythost.cs'), name: 'ythost', refs: [] }), go = () => spawn(exe, ['chrome-extension://x/'], { env, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+      assert.equal('\\\\.\\pipe\\' + execFileSync(exe, ['--pipe'], { env: { ...process.env, MOD_LINK: '' }, windowsHide: true }), endpoint({ env: {} }), '앱과 중계가 같은 이름을 쓴다');
       assert.equal(await new Promise((r) => go().on('exit', r)), 1, '앱이 꺼져 있으면 1로 끝난다');
       await link.start(); const c = go(), got = [], code = new Promise((r) => c.on('exit', r)); c.stdout.on('data', decoder((m) => got.push(m), () => assert.fail()));
       c.stdin.write(encode({ t: 'hello', protocol: 1, version: '1', can: {} })); for (let i = 0; i < 100 && link.status !== 'ok'; i++) await wait(50); assert.equal(link.status, 'ok');

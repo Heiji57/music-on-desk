@@ -7,8 +7,10 @@ using System.Text;
 using System.Threading;
 
 static class YtHost {
-  // frame.js의 endpoint와 같은 이름: 사용자 이름의 SHA-256 앞 12자
+  // frame.js의 endpoint와 같은 이름: 사용자 이름의 SHA-256 앞 12자. 시험할 때는 MOD_LINK로 켜져 있는 앱과 다른 이름을 쓴다
   static string PipeName() {
+    string own = Environment.GetEnvironmentVariable("MOD_LINK");
+    if (own != null && own.StartsWith(@"\\.\pipe\")) return own.Substring(9);
     using (SHA256 sha = SHA256.Create()) {
       StringBuilder hex = new StringBuilder();
       foreach (byte b in sha.ComputeHash(Encoding.UTF8.GetBytes(Environment.UserName))) hex.Append(b.ToString("x2"));
@@ -22,7 +24,8 @@ static class YtHost {
     catch (IOException) { }
     catch (ObjectDisposedException) { }
   }
-  static int Main() {
+  static int Main(string[] args) {
+    if (args.Length == 1 && args[0] == "--pipe") { Console.Write(PipeName()); return 0; } // 시험용: 이름만 알려 준다
     // Asynchronous가 아니면 한쪽이 읽는 동안 다른 쪽이 쓰지 못한다
     NamedPipeClientStream app = new NamedPipeClientStream(".", PipeName(), PipeDirection.InOut, PipeOptions.Asynchronous);
     try { app.Connect(2000); } catch (Exception) { return 1; } // 앱이 꺼져 있다. 확장이 잠시 뒤 다시 띄운다

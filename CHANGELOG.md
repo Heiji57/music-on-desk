@@ -4,7 +4,7 @@
 
 ## 다음 버전
 
-2026-12-28 · [Heiji57](https://github.com/Heiji57)
+2026-12-28 · [Heiji57](https://github.com/Heiji57) · [PR #12](https://github.com/vikira12/music-on-desk/pull/12)
 
 - YouTube Music의 **지금 재생목록**(이미 재생한 곡과 다음 곡)과 **내 플레이리스트**를 보고, 눌러서 바로 틀 수 있습니다. 함께 들어 있는 Chrome 확장이 이 일을 합니다. Fedora용 rpm은 확장까지 함께 설치하며, 설치한 뒤 Chrome을 한 번 다시 켜야 합니다. Windows와 Linux용 tar.gz는 `extension` 폴더를 브라우저에 한 번 직접 넣습니다. 방법은 [README](README.md#chrome-확장)에 있습니다.
 - 확장이 연결된 동안에는 평소 쓰는 Chrome 탭이 그대로 연결되고, 그 브라우저의 다른 사이트 소리가 YouTube Music으로 보이지 않습니다. 확장이 없는 다른 브라우저에서 튼 것은 전처럼 보입니다. 확장은 `music.youtube.com`만 읽고, 읽은 것은 이 PC의 앱에만 보냅니다. 확장이 없으면 전과 같이 동작합니다.
@@ -17,7 +17,15 @@
 - YouTube Music을 쓰는 중에는 설정의 계정 칸에 Spotify 대신 YouTube Music 계정이 보입니다(Chrome 확장 필요).
 - 작은 바의 펼치기·닫기 버튼을 오른쪽 위에 나란히 두고, YouTube Music 아이콘을 실제 로고로 바꿨습니다.
 - 목록에서 지금 재생 중인 곡의 제목이 커버 색에 묻혀 안 읽히던 것을 고쳤습니다. 커버가 아주 어둡거나 밝아도 잘 보입니다.
-- Windows에서는 아직 켜 보지 못해 확장 연결과 설치한 앱 열기는 **시험 중**입니다.
+- Windows에서는 실제 Chrome·Edge 159에 확장을 넣고 흉내 낸 YouTube Music 페이지로 확인했습니다. 실제 YouTube Music과 설치한 앱 열기는 Windows에서 아직 확인하지 못해 **시험 중**입니다.
+
+[vikira12](https://github.com/vikira12)가 합치면서 고친 것
+
+- 목록에서 곡을 누르고 바로 멈추면 저절로 다시 재생되던 것을 고쳤습니다.
+- YouTube Music 창이 가려지거나 최소화되어 있으면 앱 화면이 1초쯤 늦게 바뀌던 것을 고쳤습니다.
+- Windows에 YouTube Music을 앱으로 설치해 확장과 함께 쓸 때, 곡이 넘어가는 순간 열어 둔 목록이 닫힐 수 있던 것을 고쳤습니다.
+- 자동 점검(`npm test`)이 Windows에서도 끝까지 돌고, 앱을 켜 둔 채로도 됩니다.
+- 확장에 서명하는 키를 배포하는 쪽의 새 키로 바꿨습니다. 확장 ID가 달라졌으므로, 배포 전에 확장을 미리 넣어 본 사람은 지우고 다시 넣어야 합니다.
 
 ## [0.3.11](https://github.com/vikira12/music-on-desk/releases/tag/v0.3.11)
 

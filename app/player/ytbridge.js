@@ -6,9 +6,10 @@ const { EventEmitter } = require('node:events');
 const BROWSER = /\.instance\d+$|_crx_|music\.youtube\.com/i;
 
 class YtBridge extends EventEmitter {
-  constructor({ link, fallback }) {
+  // hold(시험용): 확장이 멈췄다고 할 때 운영체제 쪽으로 옮겨 가기까지 기다리는 ms
+  constructor({ link, fallback, hold = 1500 }) {
     super();
-    Object.assign(this, { link, fallback, sess: { link: null, back: null }, art: { link: null, back: null }, cur: 'back' });
+    Object.assign(this, { link, fallback, hold, since: 0, timer: 0, sess: { link: null, back: null }, art: { link: null, back: null }, cur: 'back' });
     for (const [k, b] of [['link', link], ['back', fallback]]) {
       b?.on('state', (s) => { this.sess[k] = s; this.choose(k); });
       b?.on('thumb', (t) => { this.art[k] = t; if (this.cur === k) this.emit('thumb', t); });
@@ -18,7 +19,7 @@ class YtBridge extends EventEmitter {
     link.on('queue', () => { if (this.cur === 'link') this.emit('queue'); });
   }
   start() { this.link.start(); this.fallback?.start(); }
-  stop() { this.link.stop(); this.fallback?.stop(); }
+  stop() { clearTimeout(this.timer); this.link.stop(); this.fallback?.stop(); }
   setAnyChrome(on) { this.fallback?.setAnyChrome?.(on); }
   // 확장의 상태: ok(붙음), old(버전이 다름), none
   get status() { return this.link.status; }
@@ -38,7 +39,13 @@ class YtBridge extends EventEmitter {
   }
   choose(from) {
     const ok = this.link.status === 'ok', l = this.sess.link, b = this.hidden(this.sess.back?.app, this.sess.back?.title) ? null : this.sess.back;
-    const to = !ok ? 'back' : l?.status === 'Playing' ? 'link' : b?.status === 'Playing' ? 'back' : l || !b ? 'link' : 'back';
+    let to = !ok ? 'back' : l?.status === 'Playing' ? 'link' : b?.status === 'Playing' ? 'back' : l || !b ? 'link' : 'back';
+    // Windows에 설치한 앱은 제목으로만 가리는데, 곡이 넘어가는 순간에는 확장이 새 곡을 '아직 멈춤'으로, 운영체제가 앞 곡을 '재생 중'으로 알려 다른 곳에서 튼 것처럼 보인다. 조금 기다려 보고 옮겨 간다
+    clearTimeout(this.timer); this.timer = 0;
+    if (to === 'back' && this.cur === 'link' && ok && l && BROWSER.test(b.app || '') && !/\.instance\d+$/.test(b.app)) {
+      const left = (this.since ||= Date.now()) + this.hold - Date.now();
+      if (left > 0) { to = 'link'; this.timer = setTimeout(() => this.choose(), left); }
+    } else this.since = 0;
     const moved = to !== this.cur, s = to === 'link' ? l : b;
     this.cur = to;
     if (moved || from === to || s !== this.shown) { this.shown = s; this.emit('state', s); }

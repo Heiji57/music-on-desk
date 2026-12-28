@@ -6,7 +6,7 @@ const path = require('node:path');
 const { build: compile } = require('./smtc');
 
 const HOST = 'io.github.music_on_desk';
-const EXT_ID = 'pfbnnoeglncbcfhabdgppbjhebhmfjbl'; // extension/manifest.json의 key에서 나온 확장 ID
+const EXT_ID = 'okidomppepfamfccgicmhmgfhciddadc'; // extension/manifest.json의 key에서 나온 확장 ID
 const SYSTEM = `/etc/opt/chrome/native-messaging-hosts/${HOST}.json`;
 
 const card = (exe) => JSON.stringify({ name: HOST, description: 'music on desk', path: exe, type: 'stdio', allowed_origins: [`chrome-extension://${EXT_ID}/`] }, null, 2) + '\n';

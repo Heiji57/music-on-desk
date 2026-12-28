@@ -90,7 +90,9 @@ function musicOnDeskAdapter(win, { kick = 700, settle = 100 } = {}) {
 
   // ---- 재생 ----
   // 막 연 탭에서는 곡만 바뀌고 소리가 나지 않아 한 번 더 부른다
-  const ensure = () => win.setTimeout(() => { if (![1, 3].includes(player()?.getPlayerState?.())) player()?.playVideo?.(); }, kick);
+  let again = 0;
+  const ensure = () => { win.clearTimeout(again); again = win.setTimeout(() => { if (![1, 3].includes(player()?.getPlayerState?.())) player()?.playVideo?.(); }, kick); };
+  const pause = () => { win.clearTimeout(again); player().pauseVideo(); }; // 그새 멈췄으면 다시 틀지 않는다
   function playQueue({ index, trackId }) {
     const q = rawQueue(), all = q ? joined(q) : [];
     let at = ids(all[index]).includes(trackId) ? index : nearest(all, trackId, index); // 그새 대기열이 바뀌었으면 가장 가까운 같은 곡
@@ -119,7 +121,8 @@ function musicOnDeskAdapter(win, { kick = 700, settle = 100 } = {}) {
   // 곡·대기열·재생 상태가 바뀌면 알린다. 돌려주는 함수를 부르면 그만둔다
   function subscribe(fn) {
     let t = 0;
-    const hit = () => { if (!t) t = win.setTimeout(() => { t = 0; fn(); }, settle); };
+    // 창이 가려지거나 최소화되면 Chrome이 타이머를 1초 단위로 늦춘다. 그때는 기다리지 않고 바로 알린다
+    const run = () => { win.clearTimeout(t); t = 0; fn(); }, hit = () => { if (win.document.hidden) run(); else if (!t) t = win.setTimeout(run, settle); };
     const p = player(), v = $('video'), off = store()?.subscribe?.(hit), events = ['seeked', 'durationchange', 'play', 'pause'];
     p?.addEventListener?.('onStateChange', hit);
     for (const e of events) v?.addEventListener(e, hit);
@@ -128,7 +131,7 @@ function musicOnDeskAdapter(win, { kick = 700, settle = 100 } = {}) {
   // 지켜보는 대상. 새로 만들어졌는지 알아볼 때 쓴다
   const targets = () => [player(), queueEl(), $('video')];
   return { can, targets, state, queue, lists, listTracks, account, playQueue, playList, shuffle, repeat, subscribe,
-    play: () => player().playVideo(), pause: () => player().pauseVideo(), seek: (to) => player().seekTo(to / 1000, true),
+    play: () => player().playVideo(), pause, seek: (to) => player().seekTo(to / 1000, true),
     next: () => $('.next-button.ytmusic-player-bar').click(), prev: () => $('.previous-button.ytmusic-player-bar').click() };
 }
 // 페이지에 module이라는 이름이 있어도 헷갈리지 않게 window로 가린다 (Node 시험에는 window가 없다)

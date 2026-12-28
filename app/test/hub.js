@@ -69,7 +69,7 @@ const tests = {
   // ---- 열기 ----
   async '리눅스: 설치한 YouTube Music 앱이 있으면 그것을 연다'() {
     const ran = []; await openYtm({ platform: 'linux', data: '/home/a/.local/share', list: async () => ['firefox.desktop', 'chrome-cinhimbnkkaeohfgghhklpknlkffjgod-Default.desktop'], run: async (...a) => { ran.push(a); }, openExternal: async (u) => { ran.push([u]); } });
-    assert.deepEqual(ran, [['gio', ['launch', '/home/a/.local/share/applications/chrome-cinhimbnkkaeohfgghhklpknlkffjgod-Default.desktop']]]);
+    assert.deepEqual(ran, [['gio', ['launch', path.join('/home/a/.local/share', 'applications', 'chrome-cinhimbnkkaeohfgghhklpknlkffjgod-Default.desktop')]]]);
   },
   async '리눅스: 없으면 Chrome, Chrome도 없으면 기본 브라우저'() {
     const ran = [], d = { platform: 'linux', data: '/x', list: async () => { throw new Error('ENOENT'); }, run: async (...a) => { ran.push(a); }, openExternal: async (u) => { ran.push([u]); } };

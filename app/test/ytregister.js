@@ -29,8 +29,11 @@ const tests = {
   },
   async 'Linux: 사용자 폴더에 등록하고, 띄우면 중계가 돈다'() {
     const p = place(); assert.equal(await register({ ...p, platform: 'linux' }), 'user');
-    const m = json(path.join(p.home, '.config/google-chrome/NativeMessagingHosts', HOST + '.json')); assert.deepEqual(m.allowed_origins, [`chrome-extension://${EXT_ID}/`]); assert.ok(path.isAbsolute(m.path)); assert.equal(fs.statSync(m.path).mode & 0o777, 0o755);
+    const m = json(path.join(p.home, '.config/google-chrome/NativeMessagingHosts', HOST + '.json')); assert.deepEqual(m.allowed_origins, [`chrome-extension://${EXT_ID}/`]); assert.ok(path.isAbsolute(m.path));
+    if (process.platform !== 'win32') { // 실행 권한과 셸 스크립트는 Windows에서 확인할 수 없다
+    assert.equal(fs.statSync(m.path).mode & 0o777, 0o755);
     assert.throws(() => execFileSync(m.path, ['chrome-extension://x/'], { env: { ...process.env, MOD_LINK: path.join(p.userData, 'none.sock') }, stdio: 'ignore', timeout: 5000 }), (e) => e.status === 1, '앱이 꺼져 있을 때의 중계와 같게 끝난다');
+    }
     const at = fs.statSync(m.path).mtimeMs; await register({ ...p, platform: 'linux' }); assert.equal(fs.statSync(m.path).mtimeMs, at, '같으면 다시 쓰지 않는다');
   },
   async 'Linux: Chrome을 쓴 적이 없으면 건너뛴다'() { const p = place(false); assert.equal(await register({ ...p, platform: 'linux' }), 'skipped'); assert.ok(!fs.existsSync(path.join(p.home, '.config'))); },
