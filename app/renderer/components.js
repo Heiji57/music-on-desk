@@ -87,6 +87,12 @@
   /* 지금 조종하는 곳(Spotify 또는 YouTube Music). 누르면 다른 쪽으로 넘어간다 */
   const ytm = (o) => o.source === 'ytmusic';
   const NAMES = { spotify: 'Spotify', ytmusic: 'YouTube Music' };
+  /* 목록이 어느 쪽 것인지. YouTube Music 목록은 보고 틀기만 한다(정렬·편집 없음) */
+  const isYtm = (id) => typeof id === 'string' && id.startsWith('ytm:');
+  const ytLists = (o) => o.listsFrom === 'ytmusic';
+  const sortOf = (id, mode) => (isYtm(id) ? 'default' : mode);
+  const listMark = (y) => (y ? `<span class="yt-icon" title="YouTube Music">${I.ytm}</span>` : LOGO);
+  const songs = (n) => (n == null ? '' : `곡 ${n}개`);
   function srcMark(o, big) {
     const y = ytm(o), other = (o.sources || []).find((x) => x !== (o.source || 'spotify'));
     const mark = y ? (big ? `<span class="yt-logo">${I.ytm}<span>YouTube Music</span></span>` : `<span class="yt-icon" title="YouTube Music">${I.ytm}</span>`)
@@ -197,11 +203,11 @@
         </div>`;
     }
     const vol = o.muted ? 0 : o.volume;
-    // YouTube Music을 듣는 중: 음량·담기는 YouTube Music 앱에서 한다. 플레이리스트와 검색은 Spotify 것이라 그대로 둔다(거기서 곡을 틀면 Spotify로 넘어간다)
+    // YouTube Music을 듣는 중: 음량·담기는 YouTube Music 앱에서 한다. 플레이리스트는 확장이 있으면 YouTube Music 것, 없으면 Spotify 것. 검색은 늘 Spotify(거기서 곡을 틀면 Spotify로 넘어간다)
     const foot = m || !t || o.status === 'loading' ? '' : ytm(o) ? `
       <div class="foot">
         <span class="cap txt" style="flex:1;min-width:0">음량·좋아요는 YouTube Music 앱에서</span>
-        <button class="ib sm" data-act="nav" data-to="lists" aria-label="Spotify 플레이리스트" title="Spotify 플레이리스트">${I.library}</button>
+        <button class="ib sm" data-act="nav" data-to="lists" aria-label="${ytLists(o) ? 'YouTube Music' : 'Spotify'} 플레이리스트" title="${ytLists(o) ? 'YouTube Music' : 'Spotify'} 플레이리스트">${I.library}</button>
         <button class="ib sm" data-act="nav" data-to="search" aria-label="Spotify에서 검색" title="Spotify에서 검색">${I.search}</button>
       </div>` : `
       <div class="foot">
@@ -237,10 +243,11 @@
   const songMeta = (t, now) => `<div class="meta"><div class="title txt" title="${esc(t.title)}"><span class="title-text">${esc(t.title)}</span>${badge(t)}</div><div class="sub txt">${now}<span>${esc(t.artist)}</span></div></div>`;
 
   /* ---------- 플레이리스트 (목록 · 곡 목록 · 담기) ---------- */
-  /* 플레이리스트 순서: '좋아요 표시한 곡'은 항상 맨 위, 나머지는 끌어서 정한 순서(listOrder). 정해 둔 적 없는 목록은 뒤에 Spotify 순서대로 */
+  /* 플레이리스트 순서: '좋아요 표시한 곡'(YouTube Music은 '다음 재생'도)은 항상 맨 위, 나머지는 끌어서 정한 순서(listOrder). 정해 둔 적 없는 목록은 뒤에 Spotify 순서대로 */
   const sortLists = (lists, order = []) => {
     const at = (l) => { const i = order.indexOf(l.id); return i < 0 ? order.length : i; };
-    return [...lists.filter((l) => l.liked), ...lists.filter((l) => !l.liked).sort((a, b) => at(a) - at(b))]; // sort는 안정 정렬
+    const top = (l) => l.liked || l.pinned;
+    return [...lists.filter(top), ...lists.filter((l) => !top(l)).sort((a, b) => at(a) - at(b))]; // sort는 안정 정렬
   };
   const segBar = (label, key, cur, list) => `<div class="set-row" style="min-height:36px;padding:0 8px"><span class="lbl">정렬</span><div class="seg" role="radiogroup" aria-label="${label}">${list.map(([v, l]) => `<button class="${v === cur ? 'sel' : ''}" role="radio" aria-checked="${v === cur}" data-act="set" data-name="${key}" data-val="${v}">${l}</button>`).join('')}</div></div>`;
   /* 플레이리스트 안의 곡 정렬. 원래 번호(i)를 같이 들고 다녀서 재생·빼기는 원래 자리 기준으로 동작한다 */
@@ -257,6 +264,7 @@
     return rows;
   };
   function lists(o) {
+    if (ytLists(o)) return ytmLists(o);
     const rows = !o.lists ? skeletonRows : `<p class="sec-label">내 플레이리스트 · ${o.lists.length}개 · 끌어서 순서 바꾸기</p>` + sortLists(o.lists, o.settings.listOrder).map((l) => (o.confirm === l.id ? `
       <div class="row is-hover" style="cursor:default" data-key="del-${esc(l.id)}"><div class="meta"><div class="title txt"><span class="title-text">${esc(l.name)}</span></div><div class="sub txt"><span>삭제할까요?</span></div></div>
         <span class="end" style="gap:6px"><button class="btn ghost" data-act="list-keep">취소</button><button class="btn" data-act="list-del" data-id="${esc(l.id)}">삭제</button></span></div>` : `
@@ -267,23 +275,29 @@
         <div class="meta"><div class="title txt">멜론에서 가져오기</div><div class="sub txt"><span>곡 목록을 복사해 붙여넣기</span></div></div><span class="end">${I.chevron}</span></button>`;
     return panel(o, '내 플레이리스트', `${backBtn()}<h2 class="txt">내 플레이리스트</h2>${LOGO}`, `<div class="p-body${o.back ? ' pop' : ''}" data-key="lists">${rows}</div>`);
   }
+  function ytmLists(o) {
+    const rows = !o.lists ? skeletonRows : sortLists(o.lists).map((l) => `
+      <div class="row" role="button" data-key="l-${esc(l.id)}" data-act="list-open" data-id="${esc(l.id)}">${cover(l.cover, '플레이리스트 커버')}
+        <div class="meta"><div class="title txt"><span class="title-text">${esc(l.name)}</span></div><div class="sub txt"><span>${songs(l.count)}</span></div></div><span class="end">${I.chevron}</span></div>`).join('') + (o.can?.lists ? '' : '<p class="p-note">YouTube Music이 바뀌어 목록을 읽지 못해요.<br>앱과 확장을 새 버전으로 바꿔 보세요.</p>');
+    return panel(o, 'YouTube Music 플레이리스트', `${backBtn()}<h2 class="txt">내 플레이리스트</h2>${listMark(true)}`, `<div class="p-body${o.back ? ' pop' : ''}" data-key="lists">${rows}</div>`);
+  }
   function tracks(o) {
-    const l = o.list, ts = o.tracks;
+    const l = o.list, ts = o.tracks, y = isYtm(l.id), sort = sortOf(l.id, o.settings.trackSort);
     const min = ts ? Math.round(ts.reduce((s, t) => s + t.durationMs, 0) / 60000) : 0;
     const len = min >= 60 ? `${Math.floor(min / 60)}시간 ${min % 60}분` : `${min}분`;
-    const rows = !ts ? skeletonRows : !ts.length ? '<p class="p-note">아직 담긴 곡이 없어요.<br>위의 + 버튼으로 곡을 담아 보세요.</p>' : sortTracks(ts, o.settings.trackSort, !!l.liked).map(([t, i]) => {
+    const rows = !ts ? skeletonRows : !ts.length ? `<p class="p-note">${y ? '재생할 수 있는 곡이 없어요.' : '아직 담긴 곡이 없어요.<br>위의 + 버튼으로 곡을 담아 보세요.'}</p>` : sortTracks(ts, sort, !!l.liked).map(([t, i]) => {
       const now = o.track?.id === t.id;
       return `
       <div class="row${now ? ' is-current' : ''}" role="button" data-act="track-play" data-i="${i}" aria-label="${esc(t.title)} 재생">${cover(t.cover, '앨범 커버')}${songMeta(t, eq(now && o.playing))}
-        <span class="end num"><button class="ib sm hover-only" data-act="add" data-id="${esc(t.id)}" aria-label="플레이리스트에 담기" title="다른 플레이리스트에 담기">${I.addList}</button>${l.own === false ? '' : `<button class="ib sm hover-only" data-act="track-remove" data-i="${i}" aria-label="${esc(t.title)} 이 목록에서 빼기" title="이 목록에서 빼기">${I.xSmall}</button>`}<span style="width:30px;text-align:right">${fmt(t.durationMs)}</span></span></div>`;
+        <span class="end num">${y ? '' : `<button class="ib sm hover-only" data-act="add" data-id="${esc(t.id)}" aria-label="플레이리스트에 담기" title="다른 플레이리스트에 담기">${I.addList}</button>`}${l.own === false ? '' : `<button class="ib sm hover-only" data-act="track-remove" data-i="${i}" aria-label="${esc(t.title)} 이 목록에서 빼기" title="이 목록에서 빼기">${I.xSmall}</button>`}<span style="width:30px;text-align:right">${fmt(t.durationMs)}</span></span></div>`;
     }).join('');
-    return panel(o, l.name, `${backBtn('to-lists', '플레이리스트 목록으로')}<h2 class="txt">${esc(l.name)}</h2>${LOGO}`, `
+    return panel(o, l.name, `${backBtn('to-lists', '플레이리스트 목록으로')}<h2 class="txt">${esc(l.name)}</h2>${listMark(y)}`, `
       <div class="p-body push" data-key="tracks-${esc(l.id)}">
         <div style="display:flex;align-items:center;gap:12px;padding:8px 8px 12px">${cover(l.cover, '플레이리스트 커버', '', 'width:56px;height:56px')}
-          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px"><div class="title txt" style="font-size:16px"><span class="title-text">${esc(l.name)}</span></div><div class="cap txt">곡 ${Math.max(l.count, ts?.length || 0)}개${ts && ts.length >= l.count && ts.length ? ' · ' + len : ''}</div></div>
+          <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px"><div class="title txt" style="font-size:16px"><span class="title-text">${esc(l.name)}</span></div><div class="cap txt">${y ? songs(ts?.length ?? l.count) + (ts?.length ? ' · ' + len : '') : `곡 ${Math.max(l.count, ts?.length || 0)}개${ts && ts.length >= l.count && ts.length ? ' · ' + len : ''}`}</div></div>
           ${l.own === false ? '' : `<button class="ib" data-act="track-add" aria-label="이 목록에 곡 추가" title="곡 추가">${I.newItem}</button>`}
           <button class="ib play" data-act="track-play" data-i="0" ${ts?.length ? '' : 'disabled'} aria-label="이 플레이리스트 재생">${I.play}</button>
-        </div>${ts && ts.length > 1 ? segBar('곡 정렬', 'trackSort', o.settings.trackSort, TRACK_SORTS) : ''}${rows}</div>`);
+        </div>${!y && ts && ts.length > 1 ? segBar('곡 정렬', 'trackSort', o.settings.trackSort, TRACK_SORTS) : ''}${rows}</div>`);
   }
   function add(o) {
     const t = o.target, f = o.filter.trim();
@@ -348,7 +362,8 @@
         <p class="sec-label">계정</p>
         ${seg('기본 앱', 'defaultSource', [['spotify', 'Spotify'], ['ytmusic', 'YouTube Music']])}
         <div class="set-row" style="min-height:48px"><div style="display:flex;align-items:center;gap:10px;min-width:0"><span class="avatar">${inUse ? esc(Array.from(name)[0] || '?') : '–'}</span><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="txt" style="font-weight:650">${inUse ? esc(name) : '로그인 전'}</span><span class="cap">${sp.demo ? '가짜 데이터로 체험 중' : inUse ? 'Spotify 계정 연결됨' : 'Spotify 계정을 연결해 주세요'}</span></div></div><button class="btn ghost" data-act="${inUse ? 'logout' : 'login'}">${inUse ? '로그아웃' : '로그인'}</button></div>
-        <div class="set-row" style="min-height:44px"><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="lbl">YouTube Music</span><span class="cap">${has ? '연결됨 · 재생·멈춤·이전·다음만 돼요' : s.linux ? (s.ytmChrome ? 'Firefox나 Chrome에서 곡을 틀면 연결돼요' : 'Firefox나 전용 창에서 곡을 틀면 연결돼요') : '설치한 YouTube Music 앱에서 곡을 틀면 연결돼요'}</span></div>${has ? `<span class="end" style="color:var(--accent)">${I.check}</span>` : ''}</div>
+        <div class="set-row" style="min-height:44px"><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="lbl">YouTube Music</span><span class="cap">${has ? (o.link === 'ok' ? '연결됨' : '연결됨 · 재생·멈춤·이전·다음만 돼요') : s.linux ? (s.ytmChrome ? 'Firefox나 Chrome에서 곡을 틀면 연결돼요' : 'Firefox나 전용 창에서 곡을 틀면 연결돼요') : '설치한 YouTube Music 앱에서 곡을 틀면 연결돼요'}</span></div>${has ? `<span class="end" style="color:var(--accent)">${I.check}</span>` : ''}</div>
+        <div class="set-row" style="min-height:44px"><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="lbl">Chrome 확장</span><span class="cap">${{ ok: '연결됨 · 다음 곡과 플레이리스트를 볼 수 있어요', old: '확장을 새 버전으로 바꿔 주세요' }[o.link] || '다음 곡과 플레이리스트를 보려면 필요해요'}</span></div>${o.link === 'ok' ? `<span class="end" style="color:var(--accent)">${I.check}</span>` : ''}</div>
         ${s.linux ? `<div class="set-row" style="min-height:44px"><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="lbl">Chrome 탭도 연결</span><span class="cap">다른 사이트 소리도 YouTube Music으로 보여요</span></div><button class="switch${s.ytmChrome ? ' on' : ''}" data-act="ytm-chrome" role="switch" aria-checked="${!!s.ytmChrome}" aria-label="Chrome 탭도 연결"></button></div>` : ''}
       </div>`, false);
   }
@@ -456,7 +471,7 @@
     const rows = sortLists(o.lists, o.settings.listOrder); // 왼쪽 순서는 내 플레이리스트 화면과 같다
     const l = rows.find((x) => x.id === o.panList) || rows[0];
     // 곡 정렬: 설정의 곡 정렬(큰 화면과 같이 씀)을 따른다
-    const canShuf = !!(o.shuffle && o.panOrder && o.panShuf), mode = o.panSort === 'shuffle' && canShuf ? 'shuffle' : o.settings.trackSort, all = o.panTracks || [], base = mode === 'shuffle' ? o.panShuf.map((i) => [all[i], i]).filter(([t]) => t) : sortTracks(all, mode, o.panList === 'liked');
+    const canShuf = !!(o.shuffle && o.panOrder && o.panShuf), mode = o.panSort === 'shuffle' && canShuf ? 'shuffle' : sortOf(l.id, o.settings.trackSort), y = isYtm(l.id), all = o.panTracks || [], base = mode === 'shuffle' ? o.panShuf.map((i) => [all[i], i]).filter(([t]) => t) : sortTracks(all, mode, o.panList === 'liked');
     // Spotify 재생목록처럼: 지금 재생 중인 목록이면 고른 정렬 순서에서 지금 곡이 맨 위, 그 아래가 다음에 나올 곡
     const cur = o.panOrder && mode !== 'shuffle' ? base.findIndex(([t]) => t.id === o.track?.id) : -1, playing = o.panOrder && (cur > 0 ? base[cur] : base[0])?.[0].id === o.track?.id;
     let shown = cur > 0 ? [...base.slice(cur), ...base.slice(0, cur)] : base, real = false;
@@ -472,12 +487,12 @@
     const qrow = (t) => `<div class="mini-row qrow">${cover(t.cover, '앨범 커버')}<span class="in"><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="display:flex;align-items:center;gap:5px;min-width:0;font-size:13px;font-weight:650"><span style="${one}">${esc(t.title)}</span>${badge(t)}</span><span style="font-size:11px;color:var(--text-3);${one}">${esc(t.artist)}</span></span><span class="num" style="font-size:11px;color:var(--text-3)">${fmt(t.durationMs)}</span></span></div>`;
     const nowBlock = !playing && o.track && o.panReal?.for === o.track.id && o.panReal.tracks?.length
       ? `<p class="cap pan-sec">지금 재생 중</p>${qrow(o.track)}<p class="cap pan-sec">다음 재생</p>${o.panReal.tracks.slice(0, 5).map(qrow).join('')}<p class="cap pan-sec">${esc(l.name)}</p>` : '';
-    const chips = `<div class="pan-chips" role="radiogroup" aria-label="곡 정렬">${[...TRACK_SORTS, ...(o.shuffle && o.panOrder ? [['shuffle', '셔플']] : [])].map(([v, lb]) => `<button class="${v === mode ? 'sel' : ''}" role="radio" aria-checked="${v === mode}" data-act="pan-sort" data-val="${v}">${lb}</button>`).join('')}</div>`;
+    const chips = y ? '' : `<div class="pan-chips" role="radiogroup" aria-label="곡 정렬">${[...TRACK_SORTS, ...(o.shuffle && o.panOrder ? [['shuffle', '셔플']] : [])].map(([v, lb]) => `<button class="${v === mode ? 'sel' : ''}" role="radio" aria-checked="${v === mode}" data-act="pan-sort" data-val="${v}">${lb}</button>`).join('')}</div>`;
     const html = `<div class="${b} left" style="${at(0)}"><p class="cap" style="margin:6px 8px 6px">플레이리스트</p><div class="pan-lists">${rows.map((p, i) => `
       <button class="mini-row${p.id === l.id ? ' ctr' : ''}" data-act="pan-list" data-id="${esc(p.id)}">${cover(p.cover, '플레이리스트 커버')}
-        <span class="in" style="animation-delay:${Math.min(i, 7) * 35}ms"><span style="flex:1;${one};font-size:13px;font-weight:600">${esc(p.name)}</span><span style="font-size:11px;color:var(--text-3)">${p.count}</span></span></button>`).join('')}</div></div>
-    <div class="${b} right" style="${at(1)}"><div class="mini-pan-head"><span style="flex:1;${one};font-size:13px;font-weight:700"${!bar && o.toast ? ' role="status"' : ''}>${esc(!bar && o.toast ? o.toast.text : l.name)}</span><span class="cap">곡 ${l.count}개</span>${LOGO}</div>${chips}
-      <div class="mini-wheel has-chips" data-wheel data-key="${esc(l.id)}">${nowBlock}${shown.map(([t, i], k) => `${playing && k < 2 ? `<p class="cap pan-sec">${k ? restLabel : '지금 재생 중'}</p>` : ''}
+        <span class="in" style="animation-delay:${Math.min(i, 7) * 35}ms"><span style="flex:1;${one};font-size:13px;font-weight:600">${esc(p.name)}</span><span style="font-size:11px;color:var(--text-3)">${p.count ?? ''}</span></span></button>`).join('')}</div></div>
+    <div class="${b} right" style="${at(1)}"><div class="mini-pan-head"><span style="flex:1;${one};font-size:13px;font-weight:700"${!bar && o.toast ? ' role="status"' : ''}>${esc(!bar && o.toast ? o.toast.text : l.name)}</span><span class="cap">${songs(y && all.length ? all.length : l.count)}</span>${listMark(y)}</div>${chips}
+      <div class="mini-wheel ${y ? 'no-chips' : 'has-chips'}" data-wheel data-key="${esc(l.id)}">${nowBlock}${shown.map(([t, i], k) => `${playing && k < 2 ? `<p class="cap pan-sec">${k ? restLabel : '지금 재생 중'}</p>` : ''}
         <button class="mini-row${o.track?.id === t.id ? ' ctr' : ''}" data-act="pan-song" data-i="${i}" aria-label="${esc(t.title)} 재생">${cover(t.cover, '앨범 커버')}
           <span class="in" style="animation-delay:${Math.min(i, 7) * 30}ms"><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px">
             <span style="display:flex;align-items:center;gap:5px;min-width:0;font-size:13px;font-weight:650"><span style="${one}">${esc(t.title)}</span>${badge(t)}</span>
@@ -497,5 +512,5 @@
 
   // 가져온 목록으로 이미 만든 플레이리스트. 예전에 만든 것은 이름으로 찾는다
   const madeList = (lists, d) => (lists || []).find((l) => l.id === d.listId) || (lists || []).find((l) => !l.liked && l.own !== false && l.name === d.name.trim());
-  global.Gyeotnun = { madeList, I, fmt, miniBar, card, lists, tracks, add, search, settings, imports, draft, subs, sub, mini, miniPanels, morphing, sortTracks };
+  global.Gyeotnun = { madeList, I, fmt, miniBar, card, lists, tracks, add, search, settings, imports, draft, subs, sub, mini, miniPanels, morphing, sortTracks, isYtm, sortOf };
 })(window);

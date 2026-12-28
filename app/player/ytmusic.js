@@ -32,7 +32,7 @@ class YtMusicPlayer extends EventEmitter {
   state() {
     const s = this.s, l = this.lists;
     return { source: 'ytmusic', status: 'ready', demo: false, track: s.track, playing: s.playing, progressMs: this.position(), at: Date.now(),
-      shuffle: false, smart: false, repeat: 'off', volume: 0, muted: false, liked: false, context: { listId: l?.items.length ? QUEUE : null }, link: this.bridge?.status || 'none', queueRev: this.rev, can: { lists: !!l?.can.lists && !this.broken, queue: !!l?.can.queue, next: !!this.sess?.next, prev: !!this.sess?.prev, seek: !!(this.sess?.seek && s.track?.durationMs) } };
+      shuffle: false, smart: false, repeat: 'off', volume: 0, muted: false, liked: false, context: { listId: l?.items.length ? QUEUE : null }, link: this.link, queueRev: this.rev, can: { lists: !!l?.can.lists && !this.broken, queue: !!l?.can.queue, next: !!this.sess?.next, prev: !!this.sess?.prev, seek: !!(this.sess?.seek && s.track?.durationMs) } };
   }
   // 운영체제가 알려 준 상태. 앱이 꺼졌거나 아직 곡이 없으면 null
   feed(sess) {
@@ -76,6 +76,7 @@ class YtMusicPlayer extends EventEmitter {
 
   // ---- 목록 (확장이 있을 때만) ----
   get lists() { return this.bridge?.lists || null; }
+  get link() { return this.bridge?.status || 'none'; } // 확장의 상태: ok, old, none
   // 지금 곡부터 뒤로
   upcoming() { const l = this.lists; return l ? l.items.slice(Math.max(0, l.index)) : []; }
   keep(key, fresh, get) { // 잠깐은 받아 둔 것을 쓴다

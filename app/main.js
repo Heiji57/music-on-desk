@@ -73,7 +73,7 @@ function ytmImage(buf) {
   return { cover: 'data:image/jpeg;base64,' + (side > 320 ? box.resize({ width: 320, height: 320, quality: 'good' }) : box).toJPEG(86).toString('base64'), colors: pick(box.resize({ width: 48, height: 48 }).toBitmap()) };
 }
 // Spotify와 YouTube Music을 한 플레이어로 묶는다. YouTube Music은 앱이나 브라우저가 운영체제(Windows는 SMTC, 리눅스는 MPRIS)에 알려 주는 재생 상태로 조종한다
-const COMMANDS = [...MockPlayer.COMMANDS, 'source', 'openYtm'];
+const COMMANDS = [...MockPlayer.COMMANDS, 'source', 'openYtm', 'spotifyLists'];
 function createPlayer() {
   const fallback = process.env.GYEOTNUN_DEMO ? null : process.platform === 'win32' ? new Smtc({ dir: app.getPath('userData') }) : LINUX ? new YtMpris({ anyChrome: settings.ytmChrome === true }) : null;
   const bridge = process.env.GYEOTNUN_DEMO ? null : new YtBridge({ link: new YtLink(), fallback }); // 확장이 있으면 다음 곡과 플레이리스트까지, 없으면 fallback으로 기본 조작만

@@ -57,7 +57,7 @@ class Hub extends EventEmitter {
     this.emit('state', this.state(m));
   }
   state(m = this.main.state()) {
-    const both = { listsFrom: this.listsFrom, sources: ['spotify', 'ytmusic'], ytmOn: this.ytm.present };
+    const both = { listsFrom: this.listsFrom, sources: ['spotify', 'ytmusic'], ytmOn: this.ytm.present, link: this.ytm.link || 'none' };
     if (this.cur !== 'ytm') return { ...m, source: 'spotify', ...both };
     // 설정 화면의 계정 칸은 YouTube Music을 듣는 중에도 Spotify 연결 상태를 보여 준다
     return { ...this.ytm.state(), ...(this.ytm.present ? {} : { status: 'ytoff', track: null, playing: false }), user: m.user, spotify: { status: m.status, demo: !!m.demo }, ...both };
@@ -68,6 +68,7 @@ class Hub extends EventEmitter {
     if (!this.was.main && !this.was.ytm) Object.assign(this, { cur: this.home, manual: false });
     this.emit('state', this.state());
   }
+  spotifyLists(...a) { return this.main.playlists(...a); } // 검색·담기 화면은 늘 Spotify 플레이리스트를 쓴다
   openYtm() { return this.open?.(); }
   // 화면에서 조종할 곳을 직접 고른다. 다음에 어느 쪽이든 재생을 시작할 때까지 유지된다. 꺼져 있는 YouTube Music도 고를 수 있다(여는 버튼을 보여 준다)
   source(name) {

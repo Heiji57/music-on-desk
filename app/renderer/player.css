@@ -520,6 +520,8 @@
 .pan-chips button:hover { color: var(--text); }
 .pan-chips button.sel { background: var(--hover); color: var(--text); }
 .mini-wheel.has-chips { height: 170px; padding: 6px; scroll-snap-type: none; }
+.mini-wheel.no-chips { height: 198px; padding: 6px; scroll-snap-type: none; }
+.bar-pan .mini-wheel.no-chips { height: calc(var(--h) - 38px); }
 .bar-pan .mini-wheel.has-chips { height: calc(var(--h) - 66px); padding: 6px; }
 .qrow { cursor: default; }
 .mini-pan-head { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-bottom: 1px solid var(--line); }

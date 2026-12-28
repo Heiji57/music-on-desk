@@ -570,7 +570,7 @@ async function main() {
     y.feed(ys());
     await click('.bar [data-act="next"]'); await click('.bar [data-act="prev"]'); ok('다음·이전 곡 명령', sent.slice(-2).join() === 'next,prev');
     await move('.bar .art'); await wait(700);
-    ok('커버에 올려도 Spotify 목록을 띄우지 않음', !(await has('.bar-pan')));
+    ok('확장이 없으면 커버에 올려도 목록을 띄우지 않음', !(await has('.bar-pan')));
     { const before = p.state().volume; app.emit('second-instance', {}, ['x', '--volup']); await wait(200);
       ok('YouTube Music을 듣는 중 음량 단축키: Spotify 음량을 건드리지 않고 안내만 함', p.state().volume === before && (await text('.bar .inline-toast')) === 'YouTube Music 음량은 그 앱에서 바꿔요', await text('.bar .inline-toast'));
       await wait(1500); }
@@ -594,6 +594,47 @@ async function main() {
     { const t = await js(`document.querySelector('.panel').textContent`);
       ok('설정: YouTube Music을 듣는 중에도 Spotify 계정 상태를 보여 줌', t.includes('가짜 데이터로 체험 중') && t.includes('연결됨 · 재생·멈춤·이전·다음만 돼요'), t.slice(-120)); }
     await click('.p-head [data-act="back"]', 400);
+    // ---- Chrome 확장이 붙어 있을 때: 다음 곡과 플레이리스트 (흉내 낸 확장) ----
+    { const song = (id, at) => ({ id, title: '유튜브 ' + id, artist: '유튜브 가수', durationMs: 180000, cover: null, at }), asked = [], slow = { ms: 0 };
+      const ext = { can: { queue: true, playQueue: true, lists: true, playList: true }, items: ['a', 'b', 'c', 'd'].map(song), index: 1, async request(cmd, args) { asked.push([cmd, args]); if (slow.ms) await wait(slow.ms); if (ext.fail && cmd === 'lists') throw new Error('!YouTube Music이 바뀌어 목록을 읽지 못해요');
+        return { lists: [{ id: 'LM', name: '좋아요 표시한 음악', count: null, cover: null, liked: true }, { id: 'PL1', name: '유튜브 작업곡', count: 182, cover: null }], listTracks: ['p', 'q', 'r'].map(song), playQueue: { ok: true } }[cmd] ?? null; } };
+      const plain = y.bridge, moved = () => { y.rev++; y.emit('state', y.state()); };
+      const names = () => js(`[...document.querySelectorAll('.pan-lists .mini-row .in > span:first-child')].map((e) => e.textContent)`), songs = () => js(`[...document.querySelectorAll('.mini-wheel [data-act="pan-song"]')].map((e) => e.getAttribute('aria-label').replace(' 재생', ''))`);
+      const wheel = () => text('.mini-wheel');
+      y.bridge = { ...plain, status: 'ok', lists: ext }; y.feed(ys({ id: 'b', title: '유튜브 b' })); moved(); await wait(300);
+      await click('[data-act="collapse"]', 600); await move('.bar .art'); await wait(700);
+      ok('YouTube Music에서 커버에 올리면 다음 재생이 먼저 열림', (await names()).join() === '다음 재생,좋아요 표시한 음악,유튜브 작업곡' && (await text('.mini-pan-head span')) === '다음 재생' && (await songs()).join() === '유튜브 b,유튜브 c,유튜브 d', (await names()).join() + ' / ' + (await songs()).join());
+      ok('정렬 칸이 없고 표시는 YouTube Music', !(await has('.pan-chips')) && (await has('.mini-pan-head .yt-icon')) && !(await has('.mini-pan-head .sp-icon')) && !(await js(`document.querySelector('.bar-pan').textContent.includes('null')`)));
+      await shot('29-ytm-pan');
+      asked.length = 0; await click('.mini-wheel [data-act="pan-song"][data-i="2"]', 300); ok('다음 곡을 누르면 그 곡을 틂', JSON.stringify(asked) === '[["playQueue",{"index":3,"trackId":"d"}]]', JSON.stringify(asked));
+      ext.index = 3; y.feed(ys({ id: 'd', title: '유튜브 d' })); moved(); await wait(400); ok('곡이 바뀌면 열린 다음 재생이 따라감', (await songs()).join() === '유튜브 d', (await songs()).join());
+      ext.items = [...ext.items, song('e', 4)]; moved(); await wait(400); ok('대기열에 곡이 늘면 바로 보임', (await songs()).join() === '유튜브 d,유튜브 e', (await songs()).join());
+      asked.length = 0; await click('.pan-lists [data-id="ytm:PL1"]', 500); ok('플레이리스트를 누르면 열고 첫 곡을 틂', (await songs()).join() === '유튜브 p,유튜브 q,유튜브 r' && asked.some((x) => x[0] === 'playList' && x[1].listId === 'PL1' && x[1].trackId === 'p'), JSON.stringify(asked));
+      ok('받은 곡 수를 보여 줌 (목록에 적힌 182가 아니라)', (await text('.mini-pan-head .cap')) === '곡 3개', await text('.mini-pan-head .cap'));
+      ok('다른 플레이리스트를 볼 때도 위에 지금 곡과 다음 재생이 나옴', (await wheel()).startsWith('지금 재생 중유튜브 d') && (await wheel()).includes('다음 재생유튜브 e'), (await wheel()).slice(0, 60));
+      asked.length = 0; await click('.pan-lists [data-id="ytm:queue"]', 400); ok('다음 재생을 누르면 틀지 않고 열기만 함', asked.every((x) => !x[0].startsWith('play')) && (await songs()).join() === '유튜브 d,유튜브 e', JSON.stringify(asked));
+      await away(); await click('[data-act="expand"]', 600); await click('.card .foot [data-to="lists"]', 500);
+      ok('목록 화면: YouTube Music 플레이리스트만, 편집·가져오기 없음', (await js(`[...document.querySelectorAll('[data-act="list-open"] .title-text')].map((e) => e.textContent).join()`)) === '다음 재생,좋아요 표시한 음악,유튜브 작업곡' && !(await has('[data-drag-id]')) && !(await has('[data-act="list-ask"]')) && !(await has('[data-to="imports"]')) && (await has('.p-head .yt-icon')));
+      await shot('29-ytm-lists');
+      await click('[data-act="list-open"][data-id="ytm:PL1"]', 500);
+      ok('곡 화면: 정렬·담기·빼기·추가 없음', (await js(`document.querySelectorAll('[data-act="track-play"].row').length`)) === 3 && !(await has('[data-name="trackSort"]')) && !(await has('.p-body [data-act="add"]')) && !(await has('[data-act="track-remove"]')) && !(await has('[data-act="track-add"]')) && (await js(`document.querySelector('.p-body').textContent.includes('곡 3개')`)));
+      await shot('29-ytm-tracks');
+      asked.length = 0; await click('[data-act="track-play"].row[data-i="1"]', 300); ok('곡 화면에서 누른 곡을 틂', JSON.stringify(asked) === '[["playList",{"listId":"PL1","trackId":"q"}]]', JSON.stringify(asked));
+      // Spotify로 바꾸면 그 자리에서 Spotify 목록으로
+      ctx.hub.source('spotify'); await wait(500); ok('목록을 보다 Spotify로 바꾸면 Spotify 목록', (await has('[data-act="list-open"][data-id="drive"]')) && !(await has('[data-id^="ytm:"]')) && (await has('.p-head .sp-icon')));
+      // 늦게 온 YouTube Music 목록이 Spotify 화면을 덮지 않는다
+      y.cache.clear(); slow.ms = 400; ctx.hub.source('ytmusic'); await wait(100); ctx.hub.source('spotify'); await wait(900); ok('늦게 온 목록은 버림', (await has('[data-id="drive"]')) && !(await has('[data-id^="ytm:"]'))); slow.ms = 0;
+      // YouTube Music을 보며 Spotify에서 검색해 담을 때는 Spotify 플레이리스트가 나와야 한다
+      ctx.hub.source('ytmusic'); await wait(400); await click('[data-act="back"]', 400); await click('.card .foot [data-to="search"]', 400); await win.webContents.insertText('여름'); await wait(900); await move('.p-body .row [data-act="add"]'); await click('.p-body .row [data-act="add"]', 500);
+      ok('YouTube Music을 보며 담기를 열면 Spotify 플레이리스트', (await has('[data-act="add-pick"][data-id="drive"]')) && !(await has('[data-act="add-pick"][data-id^="ytm:"]')));
+      await click('[data-act="back"]', 400); await click('[data-act="back"]', 500); await click('.card .foot [data-to="lists"]', 500); ok('담기를 닫고 돌아오면 다시 YouTube Music 목록', (await has('[data-id="ytm:PL1"]')) && !(await has('[data-id="drive"]')));
+      // 플레이리스트만 깨졌을 때
+      ext.fail = true; y.cache.clear(); await click('[data-act="back"]', 400); await click('.card .foot [data-to="lists"]', 500);
+      ok('플레이리스트를 못 읽으면 다음 재생은 두고 이유를 알림', (await has('[data-id="ytm:queue"]')) && (await js(`document.querySelector('.p-body').textContent`)).includes('YouTube Music이 바뀌어 목록을 읽지 못해요')); await shot('29-ytm-broken');
+      await click('[data-act="back"]', 400); await click('[data-act="nav"][data-to="settings"]', 400); ok('설정: 확장 연결됨', (await js(`document.querySelector('.panel').textContent`)).includes('연결됨 · 다음 곡과 플레이리스트를 볼 수 있어요')); await shot('29-ytm-settings');
+      y.bridge = { ...plain, status: 'none', lists: null }; moved(); await wait(200); ok('설정: 확장이 없을 때', (await js(`document.querySelector('.panel').textContent`)).includes('다음 곡과 플레이리스트를 보려면 필요해요'));
+      y.bridge = { ...plain, status: 'old', lists: null }; moved(); await wait(200); ok('설정: 확장이 옛 버전일 때', (await js(`document.querySelector('.panel').textContent`)).includes('확장을 새 버전으로 바꿔 주세요'));
+      y.bridge = plain; await click('.p-head [data-act="back"]', 400); y.feed(ys()); moved(); await wait(300); }
     // 이 앱에서 Spotify 곡을 틀면 YouTube Music을 멈추고 Spotify로 넘어간다
     sent.length = 0; await js(`gyeot.player('playList', 'drive', 0)`); await wait(400);
     ok('Spotify 곡을 틀면 YouTube Music을 멈추고 Spotify로', sent.join() === 'pause' && ctx.hub.state().source === 'spotify' && (await text('.card .title-text')) === p.track.title, sent.join());
