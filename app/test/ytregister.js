@@ -1,0 +1,44 @@
+// Chrome이 앱의 중계를 찾을 수 있게 등록하는 것을 확인한다. 실제 레지스트리나 홈 폴더는 건드리지 않는다
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { register, EXT_ID, HOST } = require('../player/ytregister');
+const { extensionId } = require('../../release/crx');
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "mod reg '한글' "));
+let n = 0;
+function place(chrome = true) { const d = path.join(root, String(++n)), home = path.join(d, 'home'), userData = path.join(d, '곁눈 data'); fs.mkdirSync(userData, { recursive: true }); fs.mkdirSync(chrome ? path.join(home, '.config', 'google-chrome') : home, { recursive: true }); return { home, userData, system: path.join(d, 'etc.json'), execPath: process.execPath, appDir: path.join(__dirname, '..') }; }
+const json = (f) => JSON.parse(fs.readFileSync(f, 'utf8'));
+
+const tests = {
+  '확장 ID가 manifest.json의 key와 맞는다'() { const m = json(path.join(__dirname, '../../extension/manifest.json')); assert.equal(EXT_ID, extensionId(Buffer.from(m.key, 'base64'))); assert.ok(fs.readFileSync(path.join(__dirname, '../../extension/worker.js'), 'utf8').includes(`'${HOST}'`)); },
+  async 'Windows: 중계를 만들고 현재 사용자의 레지스트리에 등록한다'() {
+    const p = place(), ran = [], built = [];
+    assert.equal(await register({ ...p, platform: 'win32', build: async (dir, o) => { built.push([dir, path.basename(o.source), o.name]); return path.join(dir, 'ythost-1.exe'); }, run: async (cmd, args) => { ran.push([path.basename(cmd.replace(/\\/g, '/')), ...args]); } }), 'user');
+    const file = path.join(p.userData, HOST + '.json'), m = json(file);
+    assert.deepEqual(built, [[p.userData, 'ythost.cs', 'ythost']]);
+    assert.deepEqual([m.name, m.type, m.path, m.allowed_origins], [HOST, 'stdio', path.join(p.userData, 'ythost-1.exe'), [`chrome-extension://${EXT_ID}/`]]);
+    assert.deepEqual(ran, [['reg.exe', 'add', `HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\${HOST}`, '/ve', '/t', 'REG_SZ', '/d', file, '/f']]);
+  },
+  async 'Linux: rpm이 등록해 두었으면 손대지 않는다'() { const p = place(); fs.writeFileSync(p.system, '{}'); assert.equal(await register({ ...p, platform: 'linux' }), 'system'); assert.ok(!fs.existsSync(path.join(p.home, '.config/google-chrome/NativeMessagingHosts'))); },
+  async 'Linux: 전에 사용자 폴더에 등록한 것이 있으면 rpm의 것을 가리지 않게 지운다'() {
+    const p = place(), dir = path.join(p.home, '.config/google-chrome/NativeMessagingHosts'); await register({ ...p, platform: 'linux' }); fs.writeFileSync(path.join(dir, 'com.other.json'), '{}');
+    fs.writeFileSync(p.system, '{}'); assert.equal(await register({ ...p, platform: 'linux' }), 'system'); assert.deepEqual([fs.readdirSync(dir), fs.existsSync(path.join(p.userData, 'ythost'))], [['com.other.json'], false]);
+  },
+  async 'Linux: 사용자 폴더에 등록하고, 띄우면 중계가 돈다'() {
+    const p = place(); assert.equal(await register({ ...p, platform: 'linux' }), 'user');
+    const m = json(path.join(p.home, '.config/google-chrome/NativeMessagingHosts', HOST + '.json')); assert.deepEqual(m.allowed_origins, [`chrome-extension://${EXT_ID}/`]); assert.ok(path.isAbsolute(m.path)); assert.equal(fs.statSync(m.path).mode & 0o777, 0o755);
+    assert.throws(() => execFileSync(m.path, ['chrome-extension://x/'], { env: { ...process.env, MOD_LINK: path.join(p.userData, 'none.sock') }, stdio: 'ignore', timeout: 5000 }), (e) => e.status === 1, '앱이 꺼져 있을 때의 중계와 같게 끝난다');
+    const at = fs.statSync(m.path).mtimeMs; await register({ ...p, platform: 'linux' }); assert.equal(fs.statSync(m.path).mtimeMs, at, '같으면 다시 쓰지 않는다');
+  },
+  async 'Linux: Chrome을 쓴 적이 없으면 건너뛴다'() { const p = place(false); assert.equal(await register({ ...p, platform: 'linux' }), 'skipped'); assert.ok(!fs.existsSync(path.join(p.home, '.config'))); },
+  async '다른 운영체제는 건너뛴다'() { assert.equal(await register({ ...place(), platform: 'darwin' }), 'skipped'); }
+};
+(async () => {
+  let bad = 0;
+  for (const [name, fn] of Object.entries(tests)) { try { await fn(); } catch (e) { bad++; console.error('FAIL ', name, '\n     ', e.stack.split('\n').slice(0, 12).join('\n      ')); } }
+  fs.rmSync(root, { recursive: true, force: true });
+  if (bad) process.exitCode = 1; else console.log(`PASS  확장 연결 등록 (${Object.keys(tests).length}개)`);
+})();

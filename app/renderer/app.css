@@ -14,7 +14,7 @@ button.art { -webkit-app-region: no-drag; }
 .range { cursor: pointer; }
 .range::before, .track-bar::before { content: ''; position: absolute; left: 0; right: 0; top: -8px; bottom: -8px; } /* 잡기 쉽게 */
 .kbd-row { min-height: 28px !important; font-size: 12px !important; }
-.row.is-current .title-text { color: var(--accent); }
+.row.is-current .title-text { color: var(--accent-text); }
 .p-note { margin: 24px 16px; text-align: center; font-size: var(--fs-sm); color: var(--text-3); line-height: var(--lh-base); }
 .mini-pan { margin-top: 0; }
 .cover { display: block; }
@@ -29,8 +29,11 @@ button.art { -webkit-app-region: no-drag; }
 .bar .ctrls { gap: 0; }
 .bar .ctrls .ib:not(.play) { width: 26px; }
 .bar .ctrls .ib:not(.play) svg { width: 18px; height: 18px; }
-.bar .hov { margin-left: -8px; }
-.bar.flip .hov { margin-left: 0; margin-right: -8px; }
+/* 펼치기·닫기: 오른쪽 위에 나란히. 겹치지 않게 재생 버튼을 조금 내린다 */
+.bar .hov, .bar.flip .hov, .bar.flip:hover .hov { position: absolute; top: 4px; right: 6px; flex-direction: row; gap: 2px; width: auto; margin: 0; }
+.bar .hov .ib { width: 20px; height: 18px; }
+.bar .ctrls { margin-top: 12px; }
+.bar > .btn { margin-right: 28px; }
 /* 반전된 바에서 긴 가수 이름이 버튼 위로 넘치지 않게 */
 .bar.flip .title, .bar.flip .sub { max-width: 100%; }
 /* 가져오기 · 구독 화면 */

@@ -67,7 +67,7 @@ const sess = (x) => ({ app: 'Chrome._crx_cinhimbnkkghhklpknlkffjgod', status: 'P
     let s = y.state();
     assert.ok(y.present && y.playing && s.source === 'ytmusic' && s.status === 'ready' && s.track.title === '밤 산책' && s.track.durationMs === 200000);
     assert.ok(Math.abs(s.progressMs - 13000) < 300, '위치를 잰 때부터 흐른 시간을 더한다: ' + s.progressMs);
-    assert.deepEqual(s.can, { next: true, prev: true, seek: true });
+    assert.deepEqual(s.can, { lists: false, queue: false, shuffle: false, repeat: false, next: true, prev: true, seek: true });
     br.emit('thumb', { key: 'k', b64: 'QUJD' });
     assert.ok(y.state().track.cover === 'data:image/jpeg;base64,QUJD' && y.state().track.colors[0] === '#111111', '커버와 색');
     // 곡이 바뀌어도 새 커버가 오기 전에는 보이던 커버를 둔다
@@ -106,10 +106,10 @@ const sess = (x) => ({ app: 'Chrome._crx_cinhimbnkkghhklpknlkffjgod', status: 'P
   // ---- Spotify와 묶기 ----
   { const br = new FakeBridge(), y = new YtMusicPlayer({ bridge: br }), m = new FakeMain(), h = new Hub(m, y, [...CMDS, 'source']), seen = [];
     h.on('state', (s) => seen.push(s)); h.start();
-    assert.ok(h.state().source === 'spotify' && h.state().sources.length === 1);
-    assert.throws(() => h.source('ytmusic'), /곡을 틀어 주세요/);
+    assert.ok(h.state().source === 'spotify' && !h.state().ytmOn);
+    h.source('ytmusic'); assert.ok(h.state().status === 'ytoff' && !m.calls.length, '꺼져 있어도 고를 수 있다'); h.source('spotify');
     br.emit('state', sess());
-    assert.ok(seen.at(-1).source === 'ytmusic' && seen.at(-1).sources.length === 2 && seen.at(-1).user.name === '하늘' && seen.at(-1).spotify.status === 'ready', 'YouTube Music이 재생을 시작하면 그쪽을 보여 준다');
+    assert.ok(seen.at(-1).source === 'ytmusic' && seen.at(-1).ytmOn && seen.at(-1).user.name === '하늘' && seen.at(-1).spotify.status === 'ready', 'YouTube Music이 재생을 시작하면 그쪽을 보여 준다');
     h.toggle(); h.next();
     assert.ok(br.sent.join() === 'pause,next' && !m.calls.length, '재생 조작은 보이는 쪽으로 간다');
     assert.throws(() => h.like('x', true), /쓸 수 없어요/);
@@ -137,7 +137,7 @@ const sess = (x) => ({ app: 'Chrome._crx_cinhimbnkkghhklpknlkffjgod', status: 'P
     assert.ok(seen.at(-1).source === 'ytmusic' && seen.at(-1).spotify.status === 'login');
     // YouTube Music이 꺼지면 Spotify로 돌아간다
     br.emit('state', null);
-    assert.ok(seen.at(-1).source === 'spotify' && seen.at(-1).sources.length === 1 && seen.at(-1).status === 'login'); }
+    assert.ok(seen.at(-1).source === 'spotify' && !seen.at(-1).ytmOn && seen.at(-1).status === 'login'); }
   // 가짜 플레이어(Spotify 연결 전)는 늘 재생 중이지만 YouTube Music을 가리지 않는다
   { const br = new FakeBridge(), y = new YtMusicPlayer({ bridge: br }), m = new FakeMain(); m.demo = true; m.s.playing = true;
     const h = new Hub(m, y, [...CMDS, 'source']); h.start();
@@ -148,12 +148,12 @@ const sess = (x) => ({ app: 'Chrome._crx_cinhimbnkkghhklpknlkffjgod', status: 'P
 
   // Client ID가 없을 때: 가짜 곡 없이 비어 있다가 YouTube Music을 틀면 그쪽만 보여 준다
   { const br = new FakeBridge(), y = new YtMusicPlayer({ bridge: br }), h = new Hub(new NoSpotify(), y, [...MockPlayer.COMMANDS, 'source']); h.start();
-    let s = h.state(); assert.ok(s.status === 'off' && !s.track && !s.demo && !s.user && !s.sources.length);
-    assert.deepEqual(h.playlists(), []); assert.throws(() => h.search('q'), /Client ID/); assert.throws(() => h.toggle(), /Client ID/);
-    br.emit('state', sess({ status: 'Paused' })); s = h.state();
-    assert.ok(s.source === 'ytmusic' && s.sources.join() === 'ytmusic' && s.spotify.status === 'off', '멈춰 있어도 보여 주고, 바꿀 곳은 없다');
+    let s = h.state(); assert.ok(s.source === 'ytmusic' && s.status === 'ytoff' && !s.track && !s.demo && !s.user && s.spotify.status === 'off' && s.sources.length === 2);
+    h.source('spotify'); assert.equal(h.state().status, 'off'); assert.deepEqual(h.playlists(), []); assert.throws(() => h.search('q'), /Client ID/); assert.throws(() => h.toggle(), /Client ID/);
+    h.source('ytmusic'); br.emit('state', sess({ status: 'Paused' })); s = h.state();
+    assert.ok(s.source === 'ytmusic' && s.status === 'ready' && s.sources.length === 2, '멈춰 있어도 보여 준다');
     h.toggle(); assert.equal(br.sent.at(-1), 'play');
-    br.emit('state', null); assert.equal(h.state().status, 'off'); }
+    br.emit('state', null); assert.equal(h.state().status, 'ytoff'); }
 
   // ---- 실제 도우미 (Windows만) ----
   if (process.platform === 'win32') {
@@ -174,5 +174,17 @@ const sess = (x) => ({ app: 'Chrome._crx_cinhimbnkkghhklpknlkffjgod', status: 'P
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   }
   console.log('PASS  YouTube Music 리모컨 · Spotify와 묶기' + (process.platform === 'win32' ? ' · Windows 도우미' : ''));
+  if (process.platform === 'win32') { // 확장의 중계(ythost.cs)를 만들어 실제 파이프로 주고받는다. 앱을 끄고 시험해야 한다
+    const { YtLink } = require('../player/ytlink'), { encode, decoder } = require('../player/frame');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mod-ythost-')), link = new YtLink({ art: async () => null });
+    try {
+      const exe = await build(dir, { source: path.join(__dirname, '../player/ythost.cs'), name: 'ythost', refs: [] }), go = () => spawn(exe, ['chrome-extension://x/'], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+      assert.equal(await new Promise((r) => go().on('exit', r)), 1, '앱이 꺼져 있으면 1로 끝난다');
+      await link.start(); const c = go(), got = [], code = new Promise((r) => c.on('exit', r)); c.stdout.on('data', decoder((m) => got.push(m), () => assert.fail()));
+      c.stdin.write(encode({ t: 'hello', protocol: 1, version: '1', can: {} })); for (let i = 0; i < 100 && link.status !== 'ok'; i++) await wait(50); assert.equal(link.status, 'ok');
+      link.send('pause'); for (let i = 0; i < 100 && !got.length; i++) await wait(50); assert.equal(got[0]?.cmd, 'pause');
+      c.stdin.end(); assert.equal(await Promise.race([code, wait(5000).then(() => 'timeout')]), 0);
+    } finally { link.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+  }
   process.exit(0);
 })().catch((e) => { console.error('FAIL ', e); process.exit(1); });

@@ -125,6 +125,9 @@
   --shadow: 0 10px 28px rgba(0,0,0,.12), 0 1px 3px rgba(0,0,0,.08);
   --halo: rgba(251,251,250,.85);
 }
+/* 강조색으로 쓰는 글자. 커버가 아주 어둡거나 밝아도 읽히게 색조는 두고 밝기만 제한한다 */
+.gp.mode-dark { --accent-text: oklch(from var(--accent) max(l, .86) c h); }
+.gp.mode-light { --accent-text: oklch(from var(--accent) min(l, .4) c h); }
 .skin-mono .num, .skin-mono .times { font-feature-settings: 'tnum' 1, 'ss01' 1; letter-spacing: .02em; }
 
 /* 투명도: 배경만 옅게, 글자에는 후광을 더해 가독성 유지 */
@@ -267,7 +270,7 @@
 .bar .hov { display: flex; flex-direction: column; gap: 2px; flex: none; width: 22px; opacity: 0; transform: translateX(6px);
   transition: opacity var(--dur-base), transform var(--dur-base) var(--ease); } /* 자리를 미리 잡아 두어 호버로 컨트롤이 밀리지 않는다 */
 .bar:hover .hov, .bar.is-hover .hov, .bar .hov.always { opacity: 1; transform: none; }
-.bar .hov.always { margin-left: 0; } /* 안내 화면의 닫기는 앞 버튼과 붙지 않게 (app.css의 -8px를 되돌린다) */
+
 .tile { flex: none; width: 48px; height: 48px; border-radius: 10px; display: grid; place-items: center; background: var(--hover); color: var(--text-2); }
 .tile svg { width: 22px; height: 22px; }
 .inline-toast { display: flex; align-items: center; gap: 6px; font-size: var(--fs-md); font-weight: var(--fw-semibold); color: var(--text); }
@@ -322,14 +325,15 @@
 .row.is-dragging { opacity: .4; }
 .row.drop-before { box-shadow: 0 -2px 0 var(--accent); }
 .row.drop-after { box-shadow: 0 2px 0 var(--accent); }
-.row.is-current .title { color: var(--accent); }
+.row.is-current .title { color: var(--accent-text); }
 .row .cover { width: 40px; height: 40px; }
 .row .meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .row .title { font-size: var(--fs-md); font-weight: var(--fw-semibold); }
 .row .sub { font-size: var(--fs-sm); }
 .row .end { display: flex; align-items: center; gap: 2px; flex: none; color: var(--text-3); font-size: var(--fs-xs); }
 .row .hover-only { visibility: hidden; } .row:hover .hover-only, .row.is-hover .hover-only { visibility: visible; }
-.row.is-disabled { cursor: default; } .row.is-disabled .meta { opacity: .55; } .row.is-disabled:hover { background: transparent; }
+.row.is-disabled { cursor: default; } .row.is-disabled .meta { opacity: .55; } .row.is-disabled:hover { background: transparent; } .row.is-disabled .cover { opacity: .45; filter: grayscale(1); }
+.row.is-played .meta, .row.is-played .cover { opacity: .55; } .row.is-played:hover .meta, .row.is-played:hover .cover { opacity: 1; }
 .sec-label { margin: 10px 8px 4px; font-size: var(--fs-xs); font-weight: var(--fw-semibold); color: var(--text-3); letter-spacing: .02em; }
 .skin-mono .sec-label { text-transform: uppercase; letter-spacing: .08em; font-size: var(--fs-2xs); }
 .now-strip { display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 10px 0 12px; border-top: 1px solid var(--line); flex: none; }
@@ -520,8 +524,12 @@
 .pan-chips button:hover { color: var(--text); }
 .pan-chips button.sel { background: var(--hover); color: var(--text); }
 .mini-wheel.has-chips { height: 170px; padding: 6px; scroll-snap-type: none; }
+.mini-wheel.no-chips { height: 198px; padding: 6px; scroll-snap-type: none; }
+.bar-pan .mini-wheel.no-chips { height: calc(var(--h) - 38px); }
 .bar-pan .mini-wheel.has-chips { height: calc(var(--h) - 66px); padding: 6px; }
 .qrow { cursor: default; }
+.mini-row.is-played .in, .mini-row.is-played .cover { opacity: .55; } .mini-row.is-played:hover .in, .mini-row.is-played:hover .cover { opacity: 1; }
+.mini-row.is-disabled { cursor: default; } .mini-row.is-disabled:hover { background: transparent; } .mini-row.is-disabled .in, .mini-row.is-disabled .cover { opacity: .35; } .mini-row.is-disabled .cover { filter: grayscale(1); }
 .mini-pan-head { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-bottom: 1px solid var(--line); }
 .mini-row { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 10px; border: 0; border-radius: 8px;
   background: transparent; color: var(--text-2); text-align: left; cursor: pointer; font-family: inherit; transition: background var(--dur-fast), color var(--dur-fast); }

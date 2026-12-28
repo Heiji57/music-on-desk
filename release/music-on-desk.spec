@@ -1,5 +1,6 @@
 # Fedora용 .rpm. ./release.sh가 Linux 꾸러미 폴더를 만든 뒤 부른다 (rpmbuild 필요: sudo apt install rpm)
-# 넘겨받는 값: ver(버전), app(Linux 꾸러미 폴더), txt(안내문)
+# 넘겨받는 값: ver(버전), app(Linux 꾸러미 폴더), txt(안내문), ext_id(확장 ID),
+# crx(서명한 확장)와 crx_ver(그 버전). crx는 서명 키가 없으면 넘어오지 않고, 그때는 확장 자동 설치만 빠진다
 
 # Electron 실행 파일은 건드리지 않는다: 디버그 정보 분리, strip, build-id 링크 모두 끔
 %global debug_package %{nil}
@@ -12,6 +13,9 @@
 # Electron에 든 라이브러리는 밖에 내놓지도, 밖에서 찾지도 않는다
 %global __provides_exclude_from ^/opt/music-on-desk/
 %global __requires_exclude ^lib(ffmpeg|EGL|GLESv2|vk_swiftshader|vulkan)\\.so
+# Google Chrome이 정해 둔 자리
+%global hosts /etc/opt/chrome/native-messaging-hosts
+%global exts /usr/share/google-chrome/extensions
 
 Name:           music-on-desk
 Version:        %{ver}
@@ -46,6 +50,24 @@ ln -s ../..%{_sysconfdir}/%{name}/config.json "$d/config.json"
 chmod 4755 "$d/chrome-sandbox"
 cp "%{txt}" "$d/읽어주세요.txt"
 cp "$d/resources/app/assets/app.png" "%{buildroot}%{_datadir}/icons/hicolor/256x256/apps/%{name}.png"
+# Chrome 확장과 앱을 잇는 중계: Chrome이 이 스크립트를 띄운다
+cat > "$d/ythost" <<'EOF'
+#!/bin/sh
+ELECTRON_RUN_AS_NODE=1 exec /opt/%{name}/%{name} /opt/%{name}/resources/app/player/ythost.js "$@"
+EOF
+chmod 755 "$d/ythost"
+mkdir -p "%{buildroot}%{hosts}"
+cat > "%{buildroot}%{hosts}/io.github.music_on_desk.json" <<'EOF'
+{ "name": "io.github.music_on_desk", "description": "music on desk", "path": "/opt/%{name}/ythost", "type": "stdio", "allowed_origins": ["chrome-extension://%{ext_id}/"] }
+EOF
+%if %{defined crx}
+# Chrome은 켜질 때 이 폴더를 보고 확장을 스스로 설치한다. rpm을 지우면 확장도 함께 없어진다
+install -Dm644 "%{crx}" "$d/extension.crx"
+mkdir -p "%{buildroot}%{exts}"
+cat > "%{buildroot}%{exts}/%{ext_id}.json" <<'EOF'
+{ "external_crx": "/opt/%{name}/extension.crx", "external_version": "%{crx_ver}" }
+EOF
+%endif
 cat > "%{buildroot}%{_bindir}/%{name}" <<'EOF'
 #!/bin/sh
 exec /opt/%{name}/%{name} --ozone-platform=x11 "$@"
@@ -70,3 +92,7 @@ EOF
 %attr(755,root,root) %{_bindir}/%{name}
 %{_datadir}/applications/%{name}.desktop
 %{_datadir}/icons/hicolor/256x256/apps/%{name}.png
+%{hosts}/io.github.music_on_desk.json
+%if %{defined crx}
+%{exts}/%{ext_id}.json
+%endif

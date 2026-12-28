@@ -12,7 +12,7 @@
 - 멜론 곡 목록을 붙여넣어 Spotify 플레이리스트로 옮기기
 - 구독료 비교와 결제일 알림
 - 다른 앱을 쓰는 중에도 되는 단축키 (재생·멈춤, 이전·다음 곡, 음량, 접기·펼치기)
-- YouTube Music 리모컨 ([아래 설명](#youtube-music))
+- YouTube Music 리모컨과, Chrome 확장으로 보는 재생목록·플레이리스트 ([아래 설명](#youtube-music))
 
 ## 화면
 
@@ -99,9 +99,45 @@ Fedora의 실제 바탕화면(GNOME Wayland)에서는 아직 써 보지 못했�
 
 ## YouTube Music
 
-YouTube Music에서 곡을 틀면 music on desk가 그 곡을 보여 주고 조종합니다. music on desk에 따로 로그인하거나 설정할 것은 없습니다. 연결되는 조건이 [Windows](#windows)와 [Linux](#linux)에서 다릅니다.
+YouTube Music에서 곡을 틀면 music on desk가 그 곡을 보여 주고 조종합니다. music on desk에 따로 로그인할 것은 없습니다.
 
-> **시험 중:** 만든 사람이 YouTube Music 구독이 없어 실제 YouTube Music으로는 아직 확인하지 못했습니다. Windows는 흉내 낸 재생 상태로, Linux는 실제 Chrome·Firefox에 흉내 낸 페이지를 띄워 시험했습니다. 써 보고 되는지, 안 되는지 [이슈](https://github.com/vikira12/music-on-desk/issues)로 알려 주시면 고치겠습니다.
+**Chrome 확장**을 함께 쓰면 지금 재생목록(이미 재생한 곡과 다음 곡)과 내 플레이리스트를 보고, 눌러서 바로 틀 수 있습니다. 확장이 없어도 지금 곡 보기와 재생·멈춤·이전·다음은 됩니다.
+
+### Chrome 확장
+
+| 받은 파일 | 확장 넣는 법 |
+|---|---|
+| **Fedora `.rpm`** + Google Chrome | 함께 설치됩니다. 설치한 뒤 Chrome을 완전히 닫았다가 다시 엽니다. |
+| **Windows `.zip`** + Chrome·Edge (**시험 중**) | 아래처럼 한 번 직접 넣습니다. |
+| **Linux `.tar.gz`** + Google Chrome | 아래처럼 한 번 직접 넣습니다. |
+
+직접 넣을 때는 이렇게 합니다. Chrome이 웹스토어 밖의 확장을 자동으로 설치하지 못하게 막기 때문입니다.
+
+1. music on desk를 한 번 켭니다. 브라우저가 앱을 찾을 수 있게 이때 등록합니다.
+2. 주소창에 `chrome://extensions`(Edge는 `edge://extensions`)를 넣고 **개발자 모드**를 켭니다.
+3. **압축해제된 확장 프로그램을 로드**를 누르고, 압축을 푼 폴더 안의 `extension` 폴더를 고릅니다. 이 폴더를 옮기거나 지우면 확장도 없어집니다.
+4. 열려 있던 YouTube Music 탭을 새로 고칩니다.
+
+연결되었는지는 앱 설정 아래쪽의 **Chrome 확장**에서 볼 수 있습니다. 앱이나 Chrome을 다시 켜면 30초 안에 다시 연결됩니다.
+
+- **읽는 것:** `music.youtube.com`의 지금 곡, 재생목록, 내 플레이리스트의 이름과 곡, 설정에 보여 줄 계정 이름·핸들·사진뿐입니다. 다른 사이트는 읽지 않습니다. 쿠키나 로그인 정보도 꺼내지 않고, 읽은 것은 이 PC의 music on desk에만 보냅니다.
+- **확장이 연결된 동안**에는 평소 쓰는 탭이 그대로 연결되고, 그 브라우저의 다른 사이트 소리는 YouTube Music으로 보이지 않습니다. 확장이 없는 **다른 브라우저**에서 튼 것은 아래 [Windows](#windows)·[Linux](#linux)의 조건대로 보입니다. 같은 Chrome에서 프로필을 여럿 쓰면 프로필마다 확장을 켜 두세요. 확장이 없는 프로필은 Linux에서 구별할 수 없어 보이지 않습니다.
+- **갑자기 목록이 안 보이면:** YouTube Music에는 이런 목록을 주는 공식 방법이 없어 페이지 내부의 데이터를 씁니다. YouTube Music이 내부를 바꾸면 `YouTube Music이 바뀌어 목록을 읽지 못해요`가 나올 수 있습니다. 고칠 곳은 내부 이름을 아는 유일한 파일인 `extension/adapter.js`입니다.
+- YouTube Music에서 회색으로 나오는 **재생할 수 없는 곡**은 여기서도 흐리게 보이고 눌리지 않습니다. 플레이리스트를 틀면 재생할 수 있는 첫 곡부터 나옵니다.
+- **플레이리스트를 불러오지 못하면** 몇 초 뒤 자동으로 다시 불러옵니다(세 번까지). 그동안 지금 재생목록은 그대로 쓸 수 있습니다.
+
+> **시험 중:** Fedora의 Chrome과 실제 YouTube Music에서 확장을 거쳐 재생되는 것을 확인했습니다. Windows에서는 아직 켜 보지 못했습니다. 써 보고 되는지, 안 되는지 [이슈](https://github.com/vikira12/music-on-desk/issues)로 알려 주시면 고치겠습니다.
+
+### 기본 앱과 전환
+
+- 곡 정보 옆의 Spotify·YouTube Music **아이콘을 누르면** 다른 쪽으로 바뀝니다. 다른 쪽이 꺼져 있어도 바뀌고, 그때는 **YouTube Music 열기** 버튼이 나옵니다. 설치한 YouTube Music 앱이 있으면 그 앱을, 없으면 브라우저를 엽니다. 확장이 연결되어 있고 탭이 이미 열려 있으면 **보기** 버튼이 나오고, 누르면 그 탭이 앞으로 옵니다.
+- Client ID를 넣지 않았어도 바뀝니다. 그때 Spotify 쪽에는 Client ID가 필요하다는 안내가 보입니다.
+- 앱을 켰을 때 어느 쪽을 보여 줄지는 설정의 **기본 앱**에서 고릅니다. 처음 값은 Spotify이고, Client ID를 넣지 않았으면 YouTube Music을 보여 줍니다.
+- 어느 쪽에서든 재생을 시작하면 그쪽을 보여 줍니다.
+
+확장을 쓰지 않을 때 연결되는 조건은 [Windows](#windows)와 [Linux](#linux)에서 다릅니다.
+
+> **시험 중:** 만든 사람이 YouTube Music 구독이 없어, 확장 없이 쓰는 방식은 실제 YouTube Music으로 아직 확인하지 못했습니다. Windows는 흉내 낸 재생 상태로, Linux는 실제 Chrome·Firefox에 흉내 낸 페이지를 띄워 시험했습니다.
 
 ### Windows
 
@@ -111,7 +147,7 @@ YouTube Music을 **앱으로 설치**해 두고 거기서 곡을 틉니다.
 2. Chrome은 주소창 오른쪽의 설치 아이콘(또는 ⋮ → 전송, 저장, 공유 → 페이지를 앱으로 설치), Edge는 ⋯ → 앱 → 이 사이트를 앱으로 설치를 누릅니다.
 3. 설치된 YouTube Music 창에서 곡을 틉니다.
 
-**브라우저 탭으로 들으면 연결되지 않습니다.** 탭은 브라우저 전체가 한 덩어리로 잡혀 YouTube Music인지 알 수 없기 때문입니다.
+**확장 없이 브라우저 탭으로 들으면 연결되지 않습니다.** 탭은 브라우저 전체가 한 덩어리로 잡혀 YouTube Music인지 알 수 없기 때문입니다.
 
 ### Linux
 
@@ -143,14 +179,16 @@ flatpak run --command=sh com.google.Chrome -c 'chrome --user-data-dir="$XDG_CONF
 
 ### 되는 것과 안 되는 것
 
-| 되는 것 | 안 되는 것 |
+| | 되는 것 |
 |---|---|
-| 곡 제목·가수·커버 보기, 재생·멈춤, 이전·다음 곡, 재생 위치 옮기기, 재생 단축키 | 플레이리스트 보기, 검색, 좋아요, 셔플·반복, 음량 |
+| 확장 없이 | 곡 제목·가수·커버 보기, 재생·멈춤, 이전·다음 곡, 재생 위치 옮기기, 재생 단축키 |
+| Chrome 확장과 함께 | 위의 것에 더해 지금 재생목록 보기(이미 재생한 곡 포함), 내 플레이리스트와 그 안의 곡 보기, 눌러서 재생, 셔플·반복 |
+| 안 되는 것 | 검색, 좋아요, 음량, 플레이리스트에 담기·빼기·정렬 |
 
-- YouTube Music에는 다른 앱이 재생을 조종하는 공식 방법이 없습니다. 그래서 앱이나 브라우저가 운영체제에 알려 주는 재생 정보(Windows의 미디어 제어, Linux의 MPRIS)를 받아 씁니다. 안 되는 것들은 YouTube Music 창에서 하면 됩니다.
-- Spotify와 YouTube Music 가운데 **방금 재생을 시작한 쪽**을 보여 줍니다. 둘 다 켜져 있으면 곡 정보 옆의 표시를 눌러 바꿀 수 있습니다. 이 앱에서 Spotify 곡을 틀면 YouTube Music은 멈춥니다.
-- Windows에서는 처음 켤 때 Windows에 들어 있는 C# 컴파일러로 작은 도우미 프로그램(`app/player/smtc.cs`)을 한 번 만들어 씁니다. 메모리는 30MB쯤 씁니다.
-- Spotify Client ID 없이 YouTube Music만 써도 됩니다. YouTube Music을 틀지 않는 동안에는 곡을 틀어 달라는 안내가 보입니다.
+- YouTube Music에는 다른 앱이 재생을 조종하는 공식 방법이 없습니다. 그래서 확장이 없으면 앱이나 브라우저가 운영체제에 알려 주는 재생 정보(Windows의 미디어 제어, Linux의 MPRIS)를 받아 씁니다. 안 되는 것들은 YouTube Music 창에서 하면 됩니다.
+- Spotify와 YouTube Music 가운데 **방금 재생을 시작한 쪽**을 보여 줍니다. 이 앱에서 Spotify 곡을 틀면 YouTube Music은 멈춥니다.
+- Windows에서는 처음 켤 때 Windows에 들어 있는 C# 컴파일러로 작은 도우미 프로그램(`app/player/smtc.cs`, 확장용 `ythost.cs`)을 한 번 만들어 씁니다. 메모리는 30MB쯤 씁니다.
+- Spotify Client ID 없이 YouTube Music만 써도 됩니다. YouTube Music을 틀지 않는 동안에는 **YouTube Music 열기** 버튼이 보입니다.
 
 ## 다른 기기, 다른 계정
 
@@ -173,6 +211,8 @@ npm test         # 자동 점검 (가짜 데이터와 흉내 서버만 사용)
 
 `./release.sh`(Linux·WSL)는 운영체제별 배포 파일을 `dist/`에 만듭니다. Fedora용 rpm은 `rpmbuild`가 있을 때만 만듭니다(Ubuntu: `sudo apt install rpm`).
 
+rpm에 Chrome 확장을 넣으려면 확장에 서명하는 개인 키가 필요합니다. `~/.config/music-on-desk-release/extension.pem`에 두거나 `EXT_KEY=/키/위치 ./release.sh`로 알려 줍니다. 키가 없으면 확장이 자동으로 설치되지 않는 rpm을 만듭니다. **키는 저장소에 올리지 마세요.** 다른 키로 서명하면 확장 ID가 달라지므로, 배포하는 사람끼리 같은 키를 안전하게 나눠 가져야 합니다. 확장 버전은 앱 버전을 따라가므로, 확장을 고쳤으면 앱 버전도 올려야 Chrome이 새 확장으로 바꿉니다.
+
 Windows의 Git Bash나 WSL에서는 `app/run.sh`를 쓰면 Windows 쪽으로 복사해 실행합니다(`./run.sh`, `./run.sh install`, `./run.sh test`).
 
 | 위치 | 내용 |
@@ -180,9 +220,10 @@ Windows의 Git Bash나 WSL에서는 `app/run.sh`를 쓰면 Windows 쪽으로 복
 | `design/` | 화면 디자인 원본 |
 | `app/main.js` | 창, 트레이, 단축키, 알림 |
 | `app/desktop.js` | Windows·Linux별 아이콘과 자동 시작 |
-| `app/player/` | Spotify 연결(`spotify.js`), YouTube Music 리모컨(`ytmusic.js`, Windows는 `smtc.js`·`smtc.cs`, Linux는 `ytmpris.js`), 둘을 묶는 `hub.js`, Client ID가 없을 때의 빈 플레이어(`none.js`), 자동 점검용 가짜 플레이어(`mock.js`, `GYEOTNUN_DEMO=1`로 켜면 볼 수 있음) |
+| `app/player/` | Spotify 연결(`spotify.js`), YouTube Music 리모컨(`ytmusic.js`, Windows는 `smtc.js`·`smtc.cs`, Linux는 `ytmpris.js`, Chrome 확장과의 연결은 `ytbridge.js`·`ytlink.js`·`ythost.js`·`ythost.cs`), 둘을 묶는 `hub.js`, Client ID가 없을 때의 빈 플레이어(`none.js`), 자동 점검용 가짜 플레이어(`mock.js`, `GYEOTNUN_DEMO=1`로 켜면 볼 수 있음) |
 | `app/renderer/` | 화면 |
-| `release/` | 배포 파일에 넣는 안내문과 실행 스크립트, rpm 설계도(`music-on-desk.spec`) |
+| `extension/` | Chrome 확장. YouTube Music의 내부 이름은 `adapter.js`에만 있습니다 |
+| `release/` | 배포 파일에 넣는 안내문과 실행 스크립트, rpm 설계도(`music-on-desk.spec`), 확장 서명(`crx.js`) |
 
 ## 만든 사람
 

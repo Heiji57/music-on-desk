@@ -106,6 +106,10 @@ const open = async (on) => { const bus = fake(on), b = new YtMpris(bus.deps), go
     assert.ok(b.cur?.app === own && bus.of(own).length === 1 && !bus.of(CR).length, '꺼도 전용 창은 그대로 연결된다');
     b.stop(); assert.ok(bus.watches.every((w) => w.dead)); }
 
+  // ---- 확장이 붙은 브라우저는 건너뛰고 다른 브라우저를 본다 ----
+  { const TWO = P + 'chromium.instance6000', cmd = '/opt/google/chrome/chrome', bus = fake({ [CR]: { props: props(), cmd }, [TWO]: { props: props({ title: '다른 프로필', status: 'Paused' }), cmd } }), b = new YtMpris({ ...bus.deps, anyChrome: true }); let hide = false;
+    b.hide = (name) => hide && name === CR; b.start(); await wait(80); assert.equal(b.cur.app, CR); hide = true; b.changed(); await wait(60); assert.equal(b.cur.app, TWO); b.send('play'); await wait(30); assert.deepEqual(bus.calls, [[TWO, 'Play']]); b.stop(); }
+
   // ---- Flatpak으로 설치한 브라우저: 버스에는 중계 프로그램만 보여서 앱 id로 알아본다. 이름과 실행 명령은 실제 Flatpak Chrome 159가 준 꼴이다 ----
   for (const id of ['com.google.Chrome', 'com.google.ChromeDev', 'org.chromium.Chromium', 'io.github.ungoogled_software.ungoogled_chromium', 'com.brave.Browser', 'com.microsoft.Edge', 'com.vivaldi.Vivaldi', 'com.opera.Opera', 'com.opera.opera-gx']) assert.ok(isBrowser('', id) && !isYtmBrowser('', id), id);
   for (const id of ['com.discordapp.Discord', 'com.slack.Slack', 'com.visualstudio.code', 'com.spotify.Client', 'org.mozilla.firefox', 'com.google.EarthPro', '']) assert.ok(!isBrowser('', id), '브라우저가 아닌 앱: ' + id);
