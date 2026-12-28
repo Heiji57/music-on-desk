@@ -9,7 +9,9 @@ key="${EXT_KEY:-$HOME/.config/music-on-desk-release/extension.pem}"
 mkdir -p dist/cache; rm -rf dist/work; curl -sfL "$url/SHASUMS256.txt" -o dist/cache/SHASUMS256.txt
 # rpm에 넣을 확장(.crx). 키가 없으면 rpm에서만 빠지고, 확장 폴더는 어느 꾸러미에나 들어간다
 # 확장 버전은 앱 버전을 따른다. 버전이 그대로면 Chrome이 새 rpm의 확장으로 바꾸지 않는다
-mkdir -p dist/work; crx=(); cp -r extension dist/work/extension; sed -i "s/^  \"version\": \".*\"/  \"version\": \"$ver\"/" dist/work/extension/manifest.json; grep -qF "\"version\": \"$ver\"" dist/work/extension/manifest.json
+# 배포 전에 같은 앱 버전으로 다시 시험할 때는 EXT_VER=0.3.9.1처럼 올려 준다
+ext_ver="${EXT_VER:-$ver}"
+mkdir -p dist/work; crx=(); cp -r extension dist/work/extension; sed -i "s/^  \"version\": \".*\"/  \"version\": \"$ext_ver\"/" dist/work/extension/manifest.json; grep -qF "\"version\": \"$ext_ver\"" dist/work/extension/manifest.json
 ext_id="$(node -p "require('./app/player/ytregister').EXT_ID")"
 if [ -f "$key" ]; then
   python3 - dist/work/extension.zip <<'PY'
@@ -19,7 +21,7 @@ with zipfile.ZipFile(sys.argv[1],'w',zipfile.ZIP_DEFLATED) as z:
 PY
   got="$(node release/crx.js dist/work/extension.zip "$key" dist/work/extension.crx)"
   [ "$got" = "$ext_id" ] || { echo "서명 키가 다릅니다: 이 키의 확장 ID는 $got 인데 앱은 $ext_id 를 기다립니다" >&2; exit 1; }
-  crx=(--define "crx $PWD/dist/work/extension.crx" --define "crx_ver $ver")
+  crx=(--define "crx $PWD/dist/work/extension.crx" --define "crx_ver $ext_ver")
 else echo "서명 키가 없어 확장을 뺀 rpm을 만듭니다 ($key)" >&2; fi
 for os in win32 linux; do
   zip="electron-v$el-$os-x64.zip"
