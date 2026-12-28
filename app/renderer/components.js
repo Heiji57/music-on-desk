@@ -275,10 +275,11 @@
         <div class="meta"><div class="title txt">멜론에서 가져오기</div><div class="sub txt"><span>곡 목록을 복사해 붙여넣기</span></div></div><span class="end">${I.chevron}</span></button>`;
     return panel(o, '내 플레이리스트', `${backBtn()}<h2 class="txt">내 플레이리스트</h2>${LOGO}`, `<div class="p-body${o.back ? ' pop' : ''}" data-key="lists">${rows}</div>`);
   }
+  const ytmNote = (o) => (o.can?.lists === false ? 'YouTube Music이 바뀌어 목록을 읽지 못해요.<br>앱과 확장을 새 버전으로 바꿔 보세요.' : o.listsFailed ? '플레이리스트를 불러오지 못했어요.<br>이 목록을 다시 열면 한 번 더 불러와요.' : '');
   function ytmLists(o) {
     const rows = !o.lists ? skeletonRows : sortLists(o.lists).map((l) => `
       <div class="row" role="button" data-key="l-${esc(l.id)}" data-act="list-open" data-id="${esc(l.id)}">${cover(l.cover, '플레이리스트 커버')}
-        <div class="meta"><div class="title txt"><span class="title-text">${esc(l.name)}</span></div><div class="sub txt"><span>${songs(l.count)}</span></div></div><span class="end">${I.chevron}</span></div>`).join('') + (o.can?.lists ? '' : '<p class="p-note">YouTube Music이 바뀌어 목록을 읽지 못해요.<br>앱과 확장을 새 버전으로 바꿔 보세요.</p>');
+        <div class="meta"><div class="title txt"><span class="title-text">${esc(l.name)}</span></div><div class="sub txt"><span>${songs(l.count)}</span></div></div><span class="end">${I.chevron}</span></div>`).join('') + (ytmNote(o) && `<p class="p-note">${ytmNote(o)}</p>`);
     return panel(o, 'YouTube Music 플레이리스트', `${backBtn()}<h2 class="txt">내 플레이리스트</h2>${listMark(true)}`, `<div class="p-body${o.back ? ' pop' : ''}" data-key="lists">${rows}</div>`);
   }
   function tracks(o) {
@@ -477,7 +478,8 @@
     let shown = cur > 0 ? [...base.slice(cur), ...base.slice(0, cur)] : base, real = false;
     // Spotify가 실제로 이어 틀 곡(셔플·직접 넣은 대기열)이 알려져 있으면 그 곡들을 지금 곡 바로 아래에 올려, '다음 재생'과 넘겼을 때 나오는 곡이 같게 한다
     const sortedMatch = !!(o.sortedPlay && o.sortedPlay.id === o.panList && o.sortedPlay.mode === mode); // 이 정렬 순서대로 따로 틀어 둔 경우
-    if (playing && mode !== 'shuffle' && (o.shuffle || mode === 'default' || sortedMatch) && o.panReal?.for === o.track?.id) { // 셔플 중에도 Spotify가 실제로 이어 틀 곡을 그대로 보여 준다
+    // YouTube Music의 '다음 재생'은 이미 그 순서다. id로 맞추면 두 번 든 곡의 자리가 뒤바뀐다
+    if (!y && playing && mode !== 'shuffle' && (o.shuffle || mode === 'default' || sortedMatch) && o.panReal?.for === o.track?.id) { // 셔플 중에도 Spotify가 실제로 이어 틀 곡을 그대로 보여 준다
       const byId = new Map(shown.slice(1).map((r) => [r[0].id, r])), q = [...new Set(o.panReal.ids.map((id) => byId.get(id)).filter(Boolean))];
       if (q.length) { const used = new Set(q); shown = [shown[0], ...q, ...shown.slice(1).filter((r) => !used.has(r))]; real = true; }
     }
@@ -490,7 +492,7 @@
     const chips = y ? '' : `<div class="pan-chips" role="radiogroup" aria-label="곡 정렬">${[...TRACK_SORTS, ...(o.shuffle && o.panOrder ? [['shuffle', '셔플']] : [])].map(([v, lb]) => `<button class="${v === mode ? 'sel' : ''}" role="radio" aria-checked="${v === mode}" data-act="pan-sort" data-val="${v}">${lb}</button>`).join('')}</div>`;
     const html = `<div class="${b} left" style="${at(0)}"><p class="cap" style="margin:6px 8px 6px">플레이리스트</p><div class="pan-lists">${rows.map((p, i) => `
       <button class="mini-row${p.id === l.id ? ' ctr' : ''}" data-act="pan-list" data-id="${esc(p.id)}">${cover(p.cover, '플레이리스트 커버')}
-        <span class="in" style="animation-delay:${Math.min(i, 7) * 35}ms"><span style="flex:1;${one};font-size:13px;font-weight:600">${esc(p.name)}</span><span style="font-size:11px;color:var(--text-3)">${p.count ?? ''}</span></span></button>`).join('')}</div></div>
+        <span class="in" style="animation-delay:${Math.min(i, 7) * 35}ms"><span style="flex:1;${one};font-size:13px;font-weight:600">${esc(p.name)}</span><span style="font-size:11px;color:var(--text-3)">${p.count ?? ''}</span></span></button>`).join('')}${y && ytmNote(o) ? `<p class="cap" style="margin:8px">${ytmNote(o)}</p>` : ''}</div></div>
     <div class="${b} right" style="${at(1)}"><div class="mini-pan-head"><span style="flex:1;${one};font-size:13px;font-weight:700"${!bar && o.toast ? ' role="status"' : ''}>${esc(!bar && o.toast ? o.toast.text : l.name)}</span><span class="cap">${songs(y && all.length ? all.length : l.count)}</span>${listMark(y)}</div>${chips}
       <div class="mini-wheel ${y ? 'no-chips' : 'has-chips'}" data-wheel data-key="${esc(l.id)}">${nowBlock}${shown.map(([t, i], k) => `${playing && k < 2 ? `<p class="cap pan-sec">${k ? restLabel : '지금 재생 중'}</p>` : ''}
         <button class="mini-row${o.track?.id === t.id ? ' ctr' : ''}" data-act="pan-song" data-i="${i}" aria-label="${esc(t.title)} 재생">${cover(t.cover, '앨범 커버')}

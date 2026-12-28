@@ -23,6 +23,10 @@ const tests = {
     assert.deepEqual(ran, [['reg.exe', 'add', `HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\${HOST}`, '/ve', '/t', 'REG_SZ', '/d', file, '/f']]);
   },
   async 'Linux: rpm이 등록해 두었으면 손대지 않는다'() { const p = place(); fs.writeFileSync(p.system, '{}'); assert.equal(await register({ ...p, platform: 'linux' }), 'system'); assert.ok(!fs.existsSync(path.join(p.home, '.config/google-chrome/NativeMessagingHosts'))); },
+  async 'Linux: 전에 사용자 폴더에 등록한 것이 있으면 rpm의 것을 가리지 않게 지운다'() {
+    const p = place(), dir = path.join(p.home, '.config/google-chrome/NativeMessagingHosts'); await register({ ...p, platform: 'linux' }); fs.writeFileSync(path.join(dir, 'com.other.json'), '{}');
+    fs.writeFileSync(p.system, '{}'); assert.equal(await register({ ...p, platform: 'linux' }), 'system'); assert.deepEqual([fs.readdirSync(dir), fs.existsSync(path.join(p.userData, 'ythost'))], [['com.other.json'], false]);
+  },
   async 'Linux: 사용자 폴더에 등록하고, 띄우면 중계가 돈다'() {
     const p = place(); assert.equal(await register({ ...p, platform: 'linux' }), 'user');
     const m = json(path.join(p.home, '.config/google-chrome/NativeMessagingHosts', HOST + '.json')); assert.deepEqual(m.allowed_origins, [`chrome-extension://${EXT_ID}/`]); assert.ok(path.isAbsolute(m.path)); assert.equal(fs.statSync(m.path).mode & 0o777, 0o755);

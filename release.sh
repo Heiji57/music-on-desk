@@ -8,16 +8,18 @@ ver="$(get v)"; el="$(get e)"; url="https://github.com/electron/electron/release
 key="${EXT_KEY:-$HOME/.config/music-on-desk-release/extension.pem}"
 mkdir -p dist/cache; rm -rf dist/work; curl -sfL "$url/SHASUMS256.txt" -o dist/cache/SHASUMS256.txt
 # rpm에 넣을 확장(.crx). 키가 없으면 rpm에서만 빠지고, 확장 폴더는 어느 꾸러미에나 들어간다
-mkdir -p dist/work; crx=(); ext_id="$(node -p "require('./app/player/ytregister').EXT_ID")"
+# 확장 버전은 앱 버전을 따른다. 버전이 그대로면 Chrome이 새 rpm의 확장으로 바꾸지 않는다
+mkdir -p dist/work; crx=(); cp -r extension dist/work/extension; sed -i "s/^  \"version\": \".*\"/  \"version\": \"$ver\"/" dist/work/extension/manifest.json; grep -qF "\"version\": \"$ver\"" dist/work/extension/manifest.json
+ext_id="$(node -p "require('./app/player/ytregister').EXT_ID")"
 if [ -f "$key" ]; then
   python3 - dist/work/extension.zip <<'PY'
 import os,sys,zipfile
 with zipfile.ZipFile(sys.argv[1],'w',zipfile.ZIP_DEFLATED) as z:
-    for f in sorted(os.listdir('extension')): z.write('extension/'+f,f)
+    for f in sorted(os.listdir('dist/work/extension')): z.write('dist/work/extension/'+f,f)
 PY
   got="$(node release/crx.js dist/work/extension.zip "$key" dist/work/extension.crx)"
   [ "$got" = "$ext_id" ] || { echo "서명 키가 다릅니다: 이 키의 확장 ID는 $got 인데 앱은 $ext_id 를 기다립니다" >&2; exit 1; }
-  crx=(--define "crx $PWD/dist/work/extension.crx" --define "crx_ver $(node -p "require('./extension/manifest.json').version")")
+  crx=(--define "crx $PWD/dist/work/extension.crx" --define "crx_ver $ver")
 else echo "서명 키가 없어 확장을 뺀 rpm을 만듭니다 ($key)" >&2; fi
 for os in win32 linux; do
   zip="electron-v$el-$os-x64.zip"
@@ -37,7 +39,7 @@ PY
   mkdir -p "$out/resources/app"
   # 개인 config.json과 테스트는 넣지 않는다
   for f in main.js desktop.js match.js colors.js layout.js preload.js package.json player renderer assets; do cp -r "app/$f" "$out/resources/app/"; done
-  cp -r extension "$out/extension"
+  cp -r dist/work/extension "$out/extension"
   cp app/config.example.json "$out/config.json"
   cp "release/$label.txt" "$out/읽어주세요.txt"
   if [ $os = win32 ]; then

@@ -13,7 +13,7 @@ class YtMusicPlayer extends EventEmitter {
     super();
     this.bridge = deps.bridge || null;
     this.image = deps.image || (() => null);
-    this.sess = null; this.art = null; this.pin = null; this.rev = 0; this.broken = false; this.cache = new Map(); // cache: 받아 둔 플레이리스트와 곡
+    this.sess = null; this.art = null; this.pin = null; this.rev = 0; this.failed = ''; this.cache = new Map(); // failed: 플레이리스트를 못 받은 까닭('broken' 페이지가 바뀜, 'silent' 대답 없음), cache: 받아 둔 플레이리스트와 곡
     this.s = { track: null, playing: false, progressMs: 0, at: Date.now() };
   }
   start() {
@@ -21,7 +21,7 @@ class YtMusicPlayer extends EventEmitter {
     this.bridge.on('state', (s) => this.feed(s));
     this.bridge.on('thumb', (t) => this.thumb(t));
     this.bridge.on('queue', () => { this.rev++; if (this.present) this.emit('state', this.state()); });
-    this.bridge.on('link', () => { this.cache.clear(); this.broken = false; this.rev++; this.emit('state', this.state()); });
+    this.bridge.on('link', () => { this.cache.clear(); this.failed = ''; this.rev++; this.emit('state', this.state()); });
     this.bridge.start();
   }
   stop() { this.bridge?.stop(); }
@@ -32,7 +32,7 @@ class YtMusicPlayer extends EventEmitter {
   state() {
     const s = this.s, l = this.lists;
     return { source: 'ytmusic', status: 'ready', demo: false, track: s.track, playing: s.playing, progressMs: this.position(), at: Date.now(),
-      shuffle: false, smart: false, repeat: 'off', volume: 0, muted: false, liked: false, context: { listId: l?.items.length ? QUEUE : null }, link: this.link, queueRev: this.rev, can: { lists: !!l?.can.lists && !this.broken, queue: !!l?.can.queue, next: !!this.sess?.next, prev: !!this.sess?.prev, seek: !!(this.sess?.seek && s.track?.durationMs) } };
+      shuffle: false, smart: false, repeat: 'off', volume: 0, muted: false, liked: false, context: { listId: l?.items.length ? QUEUE : null }, link: this.link, queueRev: this.rev, listsFailed: this.failed === 'silent', can: { lists: !!l?.can.lists && this.failed !== 'broken', queue: !!l?.can.queue, next: !!this.sess?.next, prev: !!this.sess?.prev, seek: !!(this.sess?.seek && s.track?.durationMs) } };
   }
   // 운영체제가 알려 준 상태. 앱이 꺼졌거나 아직 곡이 없으면 null
   feed(sess) {
@@ -86,16 +86,16 @@ class YtMusicPlayer extends EventEmitter {
     p.catch(() => { if (this.cache.get(key)?.p === p) this.cache.delete(key); });
     return p;
   }
-  setBroken(on) { if (this.broken !== on) { this.broken = on; this.emit('state', this.state()); } }
+  setFailed(why) { if (this.failed !== why) { this.failed = why; this.emit('state', this.state()); } }
   async playlists(_trackId, fresh) {
     const l = this.lists, up = this.upcoming(), queue = up.length ? [{ id: QUEUE, name: '다음 재생', count: up.length, cover: up[0].cover, own: false, pinned: true }] : [];
     if (!l?.can.lists) { if (queue.length) return queue; throw new Error(BROKEN); }
     try {
       const mine = await this.keep('lists', fresh, async () => { const r = await l.request('lists'); if (!Array.isArray(r)) throw new Error(BROKEN); return r.map(list).filter(Boolean); });
-      this.setBroken(false);
+      this.setFailed('');
       return [...queue, ...mine.map(({ liked, ...x }) => ({ ...x, id: PRE + x.id, own: false, pinned: liked }))];
     } catch (e) {
-      this.setBroken(e.message === BROKEN);
+      this.setFailed(e.message === BROKEN ? 'broken' : 'silent');
       if (!queue.length) throw e;
       return queue; // 플레이리스트가 안 돼도 다음 곡은 보여 준다
     }

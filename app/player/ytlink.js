@@ -117,7 +117,7 @@ class YtLink extends EventEmitter {
     const c = this.cur;
     if (!c) return Promise.reject(new Error(SILENT));
     return new Promise((ok, no) => {
-      const id = ++this.seq, t = setTimeout(() => { this.asks.delete(id); no(new Error(SILENT)); }, this.timeout);
+      const id = ++this.seq, t = setTimeout(() => { this.asks.delete(id); no(new Error(SILENT)); }, this.timeout * (cmd === 'listTracks' ? 6 : 1)); // 긴 플레이리스트는 100곡씩 이어받는다
       this.asks.set(id, { c, cmd, ok, no, t });
       c.sock.write(encode({ id, cmd, args }));
     });

@@ -102,6 +102,7 @@
     const typing = TYPING.includes(view);
     if (typing !== TYPING.includes(ui.view)) api.ui('typing', typing);
     Object.assign(ui, { view, enter, open: false, slide: '' });
+    if (foreign()) ui.lists = null; // 담기 화면의 Spotify 목록이 YouTube Music 자리에 남지 않게
     if (view !== 'card' && view !== 'bar') ui.toast = null;
     if (view === 'mini' || view === 'bar') api.ui('set', 'view', view);
     render();
@@ -129,7 +130,9 @@
   const SP_VIEWS = ['search', 'add', 'imports', 'draft']; // YouTube Music을 듣는 중에도 Spotify 플레이리스트를 쓰는 화면
   const QUEUE = 'ytm:queue', isYtm = G.isYtm, sortOf = (id) => G.sortOf(id, S.trackSort);
   let listSeq = 0;
-  const listsStale = () => !ui.lists?.length || ui.lists.some((l) => isYtm(l.id)) !== (P.listsFrom === 'ytmusic');
+  // 받아 둔 목록이 그 화면에서 보여 줄 서비스의 것이 아닌지
+  const foreign = (view = ui.view) => !!ui.lists?.length && ui.lists.some((l) => isYtm(l.id)) !== (P.listsFrom === 'ytmusic' && !SP_VIEWS.includes(view));
+  const listsStale = () => !ui.lists?.length || foreign();
   // Spotify와 YouTube Music을 오가면 앞에서 받은 목록을 모두 버린다
   function resetLists() {
     panCache.clear(); openSeq++; realFor = '';
@@ -151,7 +154,7 @@
     render();
   }
   async function loadLists(trackId = P.track?.id, fresh = false, deep = false) {
-    const seq = ++listSeq, r = await call(SP_VIEWS.includes(ui.view) ? 'spotifyLists' : 'playlists', trackId, fresh, deep).catch(() => ui.lists || []);
+    const seq = ++listSeq, r = await call(SP_VIEWS.includes(ui.view) ? 'spotifyLists' : 'playlists', trackId, fresh, deep).catch(() => (foreign() ? [] : ui.lists || []));
     if (seq !== listSeq) return; // 늦게 온 예전 결과는 버린다
     ui.lists = r;
     if (ui.list) ui.list = r.find((l) => l.id === ui.list.id) || ui.list;
@@ -332,9 +335,11 @@
   async function openPan(listId) {
     const view = ui.view, seq = ++openSeq; // 불러오는 사이 화면이 바뀌면(커버를 눌러 접는 등) 열지 않는다
     if (listsStale()) await loadLists(); // 불러오기에 실패해 빈 목록이면 다시 불러온다
+    else if (P.listsFailed) loadLists(); // '다음 재생'만 있으면 그것부터 보여 주고 나머지를 다시 불러온다
+    if (seq !== openSeq || !ui.lists) return;
     // 처음엔 지금 재생 중인 목록, 한 번 고른 뒤에는 다시 올려도 그 목록을 그대로 보여 준다
     const has = (x) => x && ui.lists.some((l) => l.id === x), id = listId || (has(ui.panList) ? ui.panList : has(P.context?.listId) ? P.context.listId : ui.lists[0]?.id);
-    if (!id || seq !== openSeq) return;
+    if (!id) return;
     let flipped = false;
     const show = (tracks) => {
       // 지금 재생 중인 목록이면 Spotify의 재생목록처럼 '지금 곡 → 다음에 나올 곡' 순서로 보여 준다

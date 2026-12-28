@@ -12,7 +12,7 @@ class Hub extends EventEmitter {
   constructor(main, ytm, commands, opts = {}) {
     super();
     const home = opts.preferred === 'ytmusic' ? 'ytm' : 'main';
-    Object.assign(this, { main, ytm, home, cur: home, manual: false, was: { main: false, ytm: false }, had: { main: false, ytm: false }, open: opts.open });
+    Object.assign(this, { main, ytm, home, cur: home, manual: false, was: { main: false, ytm: false }, had: { main: false, ytm: false }, rest: 0, open: opts.open });
     for (const c of commands) {
       if (c in this) continue; // source처럼 여기서 직접 하는 명령
       if (PLAYBACK.includes(c)) this[c] = (...a) => this[this.cur][c](...a);
@@ -43,6 +43,9 @@ class Hub extends EventEmitter {
     const m = this.main.state(), on = { main: this.mainOn(m), ytm: this.ytm.playing };
     const started = { main: on.main && !this.was.main, ytm: on.ytm && !this.was.ytm };
     const has = { main: !this.main.demo && !!m.track, ytm: this.ytm.present };
+    // 곡이 넘어갈 때 잠깐 끊기는 것은 다시 튼 것이 아니다. 아이콘으로 골라 둔 쪽을 그대로 둔다
+    if (this.was.ytm && !on.ytm) this.rest = Date.now();
+    if (started.ytm && this.manual && this.cur === 'main' && Date.now() - this.rest < 2000) started.ytm = false;
     this.was = on;
     if (this.had[this.cur] && !has[this.cur]) this.manual = false; // 직접 골라 보던 쪽이 꺼졌다
     this.had = has;

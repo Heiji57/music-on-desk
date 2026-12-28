@@ -33,6 +33,15 @@ const tests = {
     h.hub.source('spotify'); assert.equal(h.src(), 'spotify');
   },
   '아이콘으로 바꾼 뒤 다른 쪽이 재생을 시작하면 그쪽으로 넘어간다'() { const h = make('spotify'); h.hub.source('ytmusic'); h.sp({ track: T, playing: true }); assert.equal(h.src(), 'spotify'); },
+  'Spotify를 골라 둔 동안 YouTube Music이 곡 사이에서 잠깐 끊겨도 되돌리지 않는다'() {
+    const real = Date.now; let now = 1e12; Date.now = () => now;
+    try {
+      const h = make('spotify', { track: T }); h.yt(T, true); h.hub.source('spotify');
+      h.yt(T, false); now += 400; h.yt({ id: 'u', title: '다음 곡' }, true); assert.equal(h.src(), 'spotify', '곡이 넘어간 것');
+      h.yt(T, false); now += 5000; h.yt(T, true); assert.equal(h.src(), 'ytmusic', '한참 멈췄다 다시 튼 것');
+      h.sp({ playing: true }); h.yt(T, false); now += 400; h.yt(T, true); assert.equal(h.src(), 'ytmusic', '직접 고르지 않았으면 전과 같다');
+    } finally { Date.now = real; }
+  },
   '잠깐 멈춘 곡은 그대로 보여 준다'() { const h = make('ytmusic'); h.sp({ track: T, playing: true }); h.sp({ playing: false }); assert.equal(h.src(), 'spotify'); },
   '보던 쪽의 곡이 없어지면 기본 앱으로 돌아간다'() {
     const a = make('spotify'); a.yt(T, true); assert.equal(a.src(), 'ytmusic'); a.yt(null); assert.equal(a.src(), 'spotify');

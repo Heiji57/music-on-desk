@@ -199,7 +199,7 @@ npm test         # 자동 점검 (가짜 데이터와 흉내 서버만 사용)
 
 `./release.sh`(Linux·WSL)는 운영체제별 배포 파일을 `dist/`에 만듭니다. Fedora용 rpm은 `rpmbuild`가 있을 때만 만듭니다(Ubuntu: `sudo apt install rpm`).
 
-rpm에 Chrome 확장을 넣으려면 확장에 서명하는 개인 키가 필요합니다. `~/.config/music-on-desk-release/extension.pem`에 두거나 `EXT_KEY=/키/위치 ./release.sh`로 알려 줍니다. 키가 없으면 확장이 자동으로 설치되지 않는 rpm을 만듭니다. **키는 저장소에 올리지 마세요.** 다른 키로 서명하면 확장 ID가 달라지므로, 배포하는 사람끼리 같은 키를 안전하게 나눠 가져야 합니다.
+rpm에 Chrome 확장을 넣으려면 확장에 서명하는 개인 키가 필요합니다. `~/.config/music-on-desk-release/extension.pem`에 두거나 `EXT_KEY=/키/위치 ./release.sh`로 알려 줍니다. 키가 없으면 확장이 자동으로 설치되지 않는 rpm을 만듭니다. **키는 저장소에 올리지 마세요.** 다른 키로 서명하면 확장 ID가 달라지므로, 배포하는 사람끼리 같은 키를 안전하게 나눠 가져야 합니다. 확장 버전은 앱 버전을 따라가므로, 확장을 고쳤으면 앱 버전도 올려야 Chrome이 새 확장으로 바꿉니다.
 
 WSL에서는 `app/run.sh`를 쓰면 Windows 쪽으로 복사해 실행합니다(`./run.sh`, `./run.sh install`, `./run.sh test`).
 

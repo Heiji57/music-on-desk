@@ -73,6 +73,11 @@ const tests = {
     h.link.answers.lists = []; await h.y.playlists(null, true); assert.equal(h.y.state().can.lists, true, '되면 다시 켠다');
     const g = make(); g.link.up({ ...CAN, lists: false, queue: false }); g.link.emit('state', sess('extension')); await assert.rejects(async () => g.y.playlists(), /!YouTube Music이 바뀌어 목록을 읽지 못해요/); assert.equal(g.link.asked.length, 0);
   },
+  async '플레이리스트가 대답하지 않으면 못 불러왔다고 알리고, 다시 부르면 된다'() {
+    const h = make(); queued(h); h.link.answers.lists = new Error('!YouTube Music이 응답하지 않아요'); assert.deepEqual((await h.y.playlists()).map((l) => l.id), ['ytm:queue']);
+    assert.deepEqual([h.y.state().listsFailed, h.y.state().can.lists], [true, true]);
+    h.link.answers.lists = [{ id: 'PL1', name: '작업할 때' }]; assert.equal((await h.y.playlists()).length, 2); assert.equal(h.y.state().listsFailed, false);
+  },
   // ---- 명령을 보낼 곳 ----
   async '확장이 있으면 목록은 YouTube Music, 없으면 지금처럼 Spotify'() {
     const h = make(), m = new Main(), hub = new Hub(m, h.y, CMDS); h.back.emit('state', sess(FIREFOX)); assert.equal(hub.state().listsFrom, 'spotify'); assert.equal(hub.playlists('t'), 'playlists'); h.back.emit('state', null);

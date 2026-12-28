@@ -1,4 +1,4 @@
-// Chrome(과 Edge)이 확장의 부름에 띄울 중계(ythost)를 찾을 수 있게 적어 둔다. rpm은 설치할 때 /etc에 적어 두므로 손대지 않는다
+// Chrome(과 Edge)이 확장의 부름에 띄울 중계(ythost)를 찾을 수 있게 적어 둔다. rpm은 설치할 때 /etc에 적어 두므로 따로 적지 않는다
 const { execFile } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -28,12 +28,14 @@ async function register({ userData, platform = process.platform, home = os.homed
     return 'user';
   }
   if (platform !== 'linux') return 'skipped';
-  if (fs.existsSync(system)) return 'system';
-  const chrome = path.join(home, '.config', 'google-chrome');
+  const chrome = path.join(home, '.config', 'google-chrome'), mine = path.join(chrome, 'NativeMessagingHosts', HOST + '.json'), sh = path.join(userData, 'ythost');
+  if (fs.existsSync(system)) { // Chrome은 사용자 폴더를 먼저 본다. tar.gz를 쓰다 rpm으로 바꾼 경우 옛 것이 rpm의 것을 가리지 않게 지운다
+    for (const f of [mine, sh]) fs.rmSync(f, { force: true });
+    return 'system';
+  }
   if (!fs.existsSync(chrome)) return 'skipped';
-  const sh = path.join(userData, 'ythost');
   write(sh, `#!/bin/sh\n# music on desk가 만든 파일: Chrome 확장과 앱을 잇는다\nELECTRON_RUN_AS_NODE=1 exec ${quote(execPath)} ${quote(path.join(appDir, 'player', 'ythost.js'))} "$@"\n`, 0o755);
-  write(path.join(chrome, 'NativeMessagingHosts', HOST + '.json'), card(sh));
+  write(mine, card(sh));
   return 'user';
 }
 module.exports = { register, EXT_ID, HOST };

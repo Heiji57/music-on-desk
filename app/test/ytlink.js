@@ -75,6 +75,7 @@ const tests = {
     const h = await make(); live.add(h.link); await assert.rejects(h.link.request('lists'), /!YouTube Music이 응답하지 않아요/);
     const x = await join(h.at); await until(() => h.link.status === 'ok', 'hello');
     await assert.rejects(h.link.request('lists'), /!YouTube Music이 응답하지 않아요/);
+    const long = h.link.request('listTracks', { listId: 'PL' }); setTimeout(() => x.say({ t: 'reply', id: x.got.at(-1).id, ok: true, data: [1] }), 200); assert.deepEqual(await long, [1], '긴 플레이리스트는 더 오래 기다린다');
     const p = h.link.request('lists'); x.c.destroy(); await assert.rejects(p, /!YouTube Music이 응답하지 않아요/);
   },
   async '끊기면 곡을 지우고, 다시 붙으면 이어진다'() {
