@@ -50,7 +50,9 @@
     offline: { title: '인터넷 연결 끊김', sub: '연결되면 자동으로 이어져요', btn: '다시 시도', ghost: true, icon: 'offline',
       cTitle: '인터넷에 연결되어 있지 않아요', cSub: '연결이 돌아오면<br>자동으로 다시 불러올게요.', cBtn: '다시 시도', cNote: '' },
     error: { title: 'Spotify 응답 없음', sub: '잠시 후 다시 시도해 주세요', btn: '다시 시도', ghost: true, icon: 'error',
-      cTitle: 'Spotify가 응답하지 않아요', cSub: '잠시 후 다시 시도해 주세요.', cBtn: '다시 시도', cNote: '' }
+      cTitle: 'Spotify가 응답하지 않아요', cSub: '잠시 후 다시 시도해 주세요.', cBtn: '다시 시도', cNote: '' },
+    ytoff: { title: 'YouTube Music이 꺼져 있어요', sub: '열어서 곡을 틀면 여기에 보여요', btn: '열기', ghost: false, icon: 'ytm',
+      cTitle: 'YouTube Music이 꺼져 있어요', cSub: '열어서 곡을 틀면<br>여기에 보여요.', cBtn: 'YouTube Music 열기', cNote: '곡을 틀면 자동으로 연결돼요' }
   };
 
 
@@ -82,7 +84,7 @@
     return `<button class="ib${size}${o.shuffle ? ' on' : ''}" data-act="shuffle" aria-label="${name}" aria-pressed="${!!o.shuffle}" title="${smart ? '스마트 셔플 (Spotify 앱에서 켠 상태)' : name}">${smart ? I.smart : I.shuffle}</button>`; };
   const half = (slide) => (slide ? slide.slice(-1) : '');
   const LOGO = '<span class="sp-icon" title="Spotify"></span>';
-  /* 지금 조종하는 곳(Spotify 또는 YouTube Music). 둘 다 켜져 있으면 누르면 다른 쪽으로 넘어간다 */
+  /* 지금 조종하는 곳(Spotify 또는 YouTube Music). 누르면 다른 쪽으로 넘어간다 */
   const ytm = (o) => o.source === 'ytmusic';
   const NAMES = { spotify: 'Spotify', ytmusic: 'YouTube Music' };
   function srcMark(o, big) {
@@ -115,7 +117,7 @@
     if (m) {
       body = `
         <button class="tile art" data-act="cover" aria-label="초소형으로 접기" style="border:0;width:48px">${I[m.icon]}</button>
-        <div class="meta"><div class="title txt"><span class="title-text">${m.title}</span></div><div class="sub txt" style="min-height:15px"><span>${m.sub}</span></div></div>
+        <div class="meta"><div class="title txt"><span class="title-text">${m.title}</span></div><div class="sub txt" style="min-height:15px">${srcMark(o)}<span>${m.sub}</span></div></div>
         <button class="btn${m.ghost ? ' ghost' : ''}" data-act="action">${m.btn}</button>
         <div class="hov always"><button class="ib xs" data-act="close" aria-label="닫기" title="닫기">${I.close}</button></div>`;
     } else if (o.status === 'loading' || !t) {
@@ -154,7 +156,7 @@
     const root = cls('gp card', lk.cls, o.status === 'ready' && o.playing && 'is-playing', o.enter && 'enter-' + o.enter);
     const head = `
       <div class="head">
-        ${m || !t ? '<span class="sp-logo" role="img" aria-label="Spotify" title="Spotify"></span>' : srcMark(o, true)}<span class="grow"></span>
+        ${srcMark(o, true)}<span class="grow"></span>
         <button class="ib sm" data-act="nav" data-to="settings" aria-label="설정" title="설정">${I.settings}</button>
         <button class="ib sm" data-act="collapse" aria-label="작은 바로 접기" title="접기">${I.collapse}</button>
         <button class="ib sm" data-act="close" aria-label="닫기" title="닫기">${I.close}</button>
@@ -325,7 +327,7 @@
 
   /* ---------- 설정 ---------- */
   function settings(o) {
-    const s = o.settings, sp = o.spotify || o, inUse = sp.status !== 'login', has = (o.sources || []).includes('ytmusic');
+    const s = o.settings, sp = o.spotify || o, inUse = sp.status !== 'login', has = !!o.ytmOn;
     const seg = (name, key, list) => `<div class="set-row" style="min-height:36px"><span class="lbl">${name}</span><div class="seg" role="radiogroup" aria-label="${name}">${list.map(([v, l]) => `<button class="${v === s[key] ? 'sel' : ''}" role="radio" aria-checked="${v === s[key]}" data-act="set" data-name="${key}" data-val="${v}">${l}</button>`).join('')}</div></div>`;
     const a = (s.alpha - 40) / 60 * 100;
     const kbd = (label, keys) => `<div class="set-row kbd-row"><span class="lbl">${label}</span><span class="kbd">${['Ctrl', 'Alt', ...keys.map((k) => ({ Right: '→', Left: '←', Up: '↑', Down: '↓', PageUp: 'PgUp', PageDown: 'PgDn' }[k] || k || '없음'))].map((k) => `<kbd>${k}</kbd>`).join('')}</span></div>`;
@@ -344,6 +346,7 @@
         <p class="sec-label">단축키 <span style="font-weight:450">· 다른 앱을 쓰는 중에도 작동</span></p>
         ${kbd('재생 / 일시정지', [s.keys.toggle])}${kbd('다음·이전 · 접기/펼치기', [s.keys.next, s.keys.prev, s.keys.fold])}${kbd('음량 올리기·내리기', [s.keys.volUp, s.keys.volDown])}
         <p class="sec-label">계정</p>
+        ${seg('기본 앱', 'defaultSource', [['spotify', 'Spotify'], ['ytmusic', 'YouTube Music']])}
         <div class="set-row" style="min-height:48px"><div style="display:flex;align-items:center;gap:10px;min-width:0"><span class="avatar">${inUse ? esc(Array.from(name)[0] || '?') : '–'}</span><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="txt" style="font-weight:650">${inUse ? esc(name) : '로그인 전'}</span><span class="cap">${sp.demo ? '가짜 데이터로 체험 중' : inUse ? 'Spotify 계정 연결됨' : 'Spotify 계정을 연결해 주세요'}</span></div></div><button class="btn ghost" data-act="${inUse ? 'logout' : 'login'}">${inUse ? '로그아웃' : '로그인'}</button></div>
         <div class="set-row" style="min-height:44px"><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="lbl">YouTube Music</span><span class="cap">${has ? '연결됨 · 재생·멈춤·이전·다음만 돼요' : s.linux ? (s.ytmChrome ? 'Firefox나 Chrome에서 곡을 틀면 연결돼요' : 'Firefox나 전용 창에서 곡을 틀면 연결돼요') : '설치한 YouTube Music 앱에서 곡을 틀면 연결돼요'}</span></div>${has ? `<span class="end" style="color:var(--accent)">${I.check}</span>` : ''}</div>
         ${s.linux ? `<div class="set-row" style="min-height:44px"><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="lbl">Chrome 탭도 연결</span><span class="cap">다른 사이트 소리도 YouTube Music으로 보여요</span></div><button class="switch${s.ytmChrome ? ' on' : ''}" data-act="ytm-chrome" role="switch" aria-checked="${!!s.ytmChrome}" aria-label="Chrome 탭도 연결"></button></div>` : ''}
@@ -419,7 +422,7 @@
   /* ---------- 초소형 (커버 타일 72×72 / LP 64×64) ---------- */
   function mini(o) {
     const t = o.track, lk = look(o), tile = o.settings.shape === 'tile';
-    const m = { login: ['login', 'Spotify에 로그인해 주세요'], nodevice: ['device', 'Spotify 앱을 켜주세요'], offline: ['offline', '인터넷 연결이 끊겼어요'], error: ['error', 'Spotify가 응답하지 않아요'], loading: ['spinner', '불러오는 중'] }[o.status] || (t ? null : ['spinner', '불러오는 중']);
+    const m = { login: ['login', 'Spotify에 로그인해 주세요'], nodevice: ['device', 'Spotify 앱을 켜주세요'], offline: ['offline', '인터넷 연결이 끊겼어요'], error: ['error', 'Spotify가 응답하지 않아요'], ytoff: ['ytm', 'YouTube Music이 꺼져 있어요'], loading: ['spinner', '불러오는 중'] }[o.status] || (t ? null : ['spinner', '불러오는 중']);
     const p = m ? '0%' : pctOf(o);
     const root = cls('mini', tile ? 'tile gp' : 'lp', lk.cls, !m && o.playing ? 'is-playing' : 'is-paused', m && 'is-idle', o.enter && 'enter-' + o.enter);
     const status = m ? `<span class="mini-status" aria-hidden="true">${I[m[0]]}</span>` : '';

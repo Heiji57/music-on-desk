@@ -104,10 +104,10 @@ const sess = (x) => ({ app: 'Chrome._crx_cinhimbnkkghhklpknlkffjgod', status: 'P
   // ---- Spotify와 묶기 ----
   { const br = new FakeBridge(), y = new YtMusicPlayer({ bridge: br }), m = new FakeMain(), h = new Hub(m, y, [...CMDS, 'source']), seen = [];
     h.on('state', (s) => seen.push(s)); h.start();
-    assert.ok(h.state().source === 'spotify' && h.state().sources.length === 1);
-    assert.throws(() => h.source('ytmusic'), /곡을 틀어 주세요/);
+    assert.ok(h.state().source === 'spotify' && !h.state().ytmOn);
+    h.source('ytmusic'); assert.ok(h.state().status === 'ytoff' && !m.calls.length, '꺼져 있어도 고를 수 있다'); h.source('spotify');
     br.emit('state', sess());
-    assert.ok(seen.at(-1).source === 'ytmusic' && seen.at(-1).sources.length === 2 && seen.at(-1).user.name === '하늘' && seen.at(-1).spotify.status === 'ready', 'YouTube Music이 재생을 시작하면 그쪽을 보여 준다');
+    assert.ok(seen.at(-1).source === 'ytmusic' && seen.at(-1).ytmOn && seen.at(-1).user.name === '하늘' && seen.at(-1).spotify.status === 'ready', 'YouTube Music이 재생을 시작하면 그쪽을 보여 준다');
     h.toggle(); h.next();
     assert.ok(br.sent.join() === 'pause,next' && !m.calls.length, '재생 조작은 보이는 쪽으로 간다');
     assert.throws(() => h.like('x', true), /쓸 수 없어요/);
@@ -135,7 +135,7 @@ const sess = (x) => ({ app: 'Chrome._crx_cinhimbnkkghhklpknlkffjgod', status: 'P
     assert.ok(seen.at(-1).source === 'ytmusic' && seen.at(-1).spotify.status === 'login');
     // YouTube Music이 꺼지면 Spotify로 돌아간다
     br.emit('state', null);
-    assert.ok(seen.at(-1).source === 'spotify' && seen.at(-1).sources.length === 1 && seen.at(-1).status === 'login'); }
+    assert.ok(seen.at(-1).source === 'spotify' && !seen.at(-1).ytmOn && seen.at(-1).status === 'login'); }
   // 가짜 플레이어(Spotify 연결 전)는 늘 재생 중이지만 YouTube Music을 가리지 않는다
   { const br = new FakeBridge(), y = new YtMusicPlayer({ bridge: br }), m = new FakeMain(); m.demo = true; m.s.playing = true;
     const h = new Hub(m, y, [...CMDS, 'source']); h.start();

@@ -225,6 +225,11 @@ async function main() {
   ok('크기 크게', Math.abs(win.webContents.getZoomFactor() - 1.15) < 0.01 && Math.abs(win.getBounds().width - layout.WIN.width * 1.15) < 3);
   await click('[data-val="m"]', 400);
   await click('[data-slide="alpha"]'); ok('투명도', Math.abs(ctx.settings.alpha - 70) <= 2, String(ctx.settings.alpha));
+  ok('기본 앱: 처음에는 Spotify', (await has('[data-name="defaultSource"][data-val="spotify"].sel')));
+  await click('[data-name="defaultSource"][data-val="ytmusic"]', 300);
+  ok('기본 앱을 YouTube Music으로 바꾸면 저장하고 바로 보여 줌', ctx.settings.defaultSource === 'ytmusic' && (await has('[data-name="defaultSource"][data-val="ytmusic"].sel')) && ctx.hub.state().source === 'ytmusic');
+  await click('[data-act="back"]', 500); ok('큰 카드에 여는 버튼', (await text('.card [data-act="action"]')) === 'YouTube Music 열기' && (await has('.card .head .yt-logo'))); await shot('19-ytm-card-off');
+  await click('[data-to="settings"]', 400); await click('[data-name="defaultSource"][data-val="spotify"]', 300); ok('기본 앱을 Spotify로 되돌림', ctx.settings.defaultSource === 'spotify' && ctx.hub.state().source === 'spotify');
   await click('[data-act="on-top"]'); ok('항상 위 끄기', !win.isAlwaysOnTop()); await click('[data-act="on-top"]');
   if (LINUX) {
     const on = []; ctx.ytm.bridge = { setAnyChrome: (v) => on.push(v), send() {}, stop() {} };
@@ -543,7 +548,15 @@ async function main() {
     y.bridge = { send: (c, a) => sent.push(a == null ? c : `${c} ${a}`), stop() {} };
     const ys = (x) => ({ app: 'Chrome._crx_cinhimbnkkghhklpknlkffjgod', status: 'Playing', title: '유튜브에서 듣는 곡', artist: '유튜브 가수', album: '', pos: 30000, end: 180000, at: Date.now(), next: true, prev: true, seek: true, ...x });
     const spTitle = p.track.title;
-    ok('YouTube Music이 없으면 조종할 곳을 바꾸는 버튼이 없음', !(await has('.src-switch')) && (await has('.bar .sp-icon')));
+    // 꺼져 있어도 표시를 누르면 바뀌고, 여는 버튼이 나온다
+    { const opened = []; ctx.hub.open = () => { opened.push(1); };
+      await click('.bar .src-switch', 400);
+      ok('YouTube Music이 꺼져 있어도 표시를 누르면 여는 화면이 나옴', (await text('.bar .title-text')) === 'YouTube Music이 꺼져 있어요' && (await has('.bar .yt-icon')) && (await text('.bar [data-act="action"]')) === '열기', await text('.bar .title-text'));
+      await shot('19-ytm-off');
+      await click('.bar [data-act="action"]', 200); ok('열기를 누르면 YouTube Music을 엶', opened.length === 1);
+      await away(); await click('[data-act="cover"]', 700); ok('초소형에서도 꺼진 상태를 알려 줌', (await js(`document.querySelector('[data-mini]').getAttribute('aria-label')`)).startsWith('YouTube Music이 꺼져 있어요'));
+      await click('[data-mini]', 900);
+      await click('.bar .src-switch', 400); ok('다시 누르면 Spotify로 돌아옴', (await has('.bar .sp-icon')) && (await text('.bar .title-text')) === spTitle); }
     y.feed(ys()); await wait(400);
     ok('YouTube Music이 재생을 시작하면 그 곡을 보여 줌', (await text('.bar .title-text')) === '유튜브에서 듣는 곡' && (await has('.bar .yt-icon')) && !(await has('.bar .sp-icon')), await text('.bar .title-text'));
     ok('YouTube Music에서는 셔플·좋아요 버튼을 두지 않음', !(await has('.bar [data-act="shuffle"]')) && !(await has('.bar [data-act="like"]')) && (await has('.bar [data-act="prev"]')) && (await has('.bar [data-act="next"]')));
@@ -585,7 +598,7 @@ async function main() {
     sent.length = 0; await js(`gyeot.player('playList', 'drive', 0)`); await wait(400);
     ok('Spotify 곡을 틀면 YouTube Music을 멈추고 Spotify로', sent.join() === 'pause' && ctx.hub.state().source === 'spotify' && (await text('.card .title-text')) === p.track.title, sent.join());
     y.feed(null); await wait(300);
-    ok('YouTube Music 앱이 꺼지면 바꾸는 버튼이 사라짐', !(await has('.src-switch')) && (await has('.card .sp-logo')));
+    ok('YouTube Music 앱이 꺼지면 기본 앱(Spotify)을 보여 주고 바꾸는 버튼은 남음', (await has('.card .head .src-switch .sp-logo')));
     await click('[data-act="collapse"]', 500); await away(); }
 
   await js(`document.querySelector('[data-act="close"]').click()`); await wait(200);
