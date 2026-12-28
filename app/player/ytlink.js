@@ -14,12 +14,15 @@ const num = (v) => (Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
 const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 // 그림은 유튜브 것만 받는다
 function picture(url) {
-  try { const u = new URL(url); return u.protocol === 'https:' && /\.(ytimg|googleusercontent)\.com$/.test(u.hostname) ? u.href : null; } catch { return null; }
+  try { const u = new URL(url); return u.protocol === 'https:' && /\.(ytimg|googleusercontent|ggpht)\.com$/.test(u.hostname) ? u.href : null; } catch { return null; }
 }
 const track = (t) => (obj(t) && typeof t.id === 'string' && t.id && typeof t.title === 'string' ? { id: str(t.id, 64), title: str(t.title), artist: str(t.artist), durationMs: num(t.durationMs), cover: picture(t.cover) } : null);
 
 // 확장이 준 플레이리스트 하나
 const list = (l) => (obj(l) && typeof l.id === 'string' && l.id && typeof l.name === 'string' ? { id: str(l.id, 128), name: str(l.name), count: Number.isInteger(l.count) && l.count >= 0 ? l.count : null, cover: picture(l.cover), liked: l.liked === true } : null);
+
+// 확장이 준 계정. 이름·핸들·사진만 받는다
+const account = (a) => (obj(a) && str(a.name, 100) ? { name: str(a.name, 100), handle: str(a.handle, 100), photo: picture(a.photo) } : null);
 
 class YtLink extends EventEmitter {
   // deps(시험용): path, timeout(대답을 기다리는 ms), resync(명령 뒤 상태를 되돌리는 ms), art(url) → Buffer
@@ -129,4 +132,4 @@ class YtLink extends EventEmitter {
     clearTimeout(this.later); this.later = setTimeout(() => this.publish(), this.resync); // 듣지 않았으면 화면을 실제 상태로 되돌린다
   }
 }
-module.exports = { YtLink, track, list };
+module.exports = { YtLink, track, list, account };

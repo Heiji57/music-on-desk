@@ -9,7 +9,7 @@ const CAN = { queue: true, playQueue: true, lists: true, playList: true };
 class Back extends EventEmitter { sent = []; start() {} stop() { this.stopped = true; } send(...a) { this.sent.push(a[0]); } setAnyChrome(v) { this.any = v; } }
 class Link extends Back {
   status = 'none'; can = {}; items = []; index = -1; asked = []; answers = {};
-  async request(cmd, args) { this.asked.push([cmd, args]); const a = this.answers[cmd]; if (a instanceof Error) throw a; return typeof a === 'function' ? a(args) : a; }
+  async request(cmd, args) { if (cmd !== 'account') this.asked.push([cmd, args]); const a = this.answers[cmd]; if (a instanceof Error) throw a; return typeof a === 'function' ? a(args) : a; }
   up(can = CAN) { this.status = 'ok'; this.can = can; this.emit('link'); }
   down() { this.status = 'none'; this.can = {}; this.items = []; this.index = -1; this.emit('state', null); this.emit('queue'); this.emit('link'); }
 }
@@ -77,6 +77,12 @@ const tests = {
     const h = make(); queued(h); h.link.answers.lists = new Error('!YouTube Music이 응답하지 않아요'); assert.deepEqual((await h.y.playlists()).map((l) => l.id), ['ytm:queue']);
     assert.deepEqual([h.y.state().listsFailed, h.y.state().can.lists], [true, true]);
     h.link.answers.lists = [{ id: 'PL1', name: '작업할 때' }]; assert.equal((await h.y.playlists()).length, 2); assert.equal(h.y.state().listsFailed, false);
+  },
+  async '확장이 붙으면 계정을 알아 오고, 끊기면 지운다'() {
+    const h = make(), m = new Main(), hub = new Hub(m, h.y, CMDS); h.link.answers.account = { name: '하늘', handle: '@haneul', photo: 'https://yt3.ggpht.com/a', email: 'x@y' }; h.link.up(); await new Promise(setImmediate);
+    assert.deepEqual(h.y.state().account, { name: '하늘', handle: '@haneul', photo: 'https://yt3.ggpht.com/a' }); hub.source('ytmusic'); assert.equal(hub.state().account.name, '하늘', '곡을 틀기 전에도');
+    h.link.answers.account = { name: '하늘', photo: 'https://evil.test/a' }; h.link.up(); await new Promise(setImmediate); assert.equal(h.y.state().account.photo, null);
+    h.link.down(); assert.equal(h.y.state().account, null); h.link.answers.account = new Error('!옛 확장'); h.link.up(); await new Promise(setImmediate); assert.equal(h.y.state().account, null);
   },
   // ---- 명령을 보낼 곳 ----
   async '확장이 있으면 목록은 YouTube Music, 없으면 지금처럼 Spotify'() {

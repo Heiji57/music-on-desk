@@ -591,10 +591,12 @@ async function main() {
     ok('표시를 누르면 Spotify로 바뀜', (await has('.card .sp-logo')) && (await text('.card .title-text')) === spTitle && (await has('.card [data-act="like"]')) && ctx.hub.state().source === 'spotify', await text('.card .title-text'));
     await click('.card .head .src-switch', 400);
     ok('다시 누르면 YouTube Music으로', (await has('.card .yt-logo')) && (await text('.card .title-text')) === '유튜브에서 듣는 곡');
-    // 설정의 계정 칸은 YouTube Music을 듣는 중에도 Spotify 연결 상태를 보여 준다
+    // 설정의 계정 칸은 지금 쓰는 쪽의 계정을 보여 준다
     await click('[data-act="nav"][data-to="settings"]', 400);
     { const t = await js(`document.querySelector('.panel').textContent`);
-      ok('설정: YouTube Music을 듣는 중에도 Spotify 계정 상태를 보여 줌', t.includes('가짜 데이터로 체험 중') && t.includes('연결됨 · 재생·멈춤·이전·다음만 돼요'), t.slice(-120)); }
+      ok('설정: YouTube Music을 쓰는 중에는 Spotify 계정 대신 YouTube Music', !t.includes('가짜 데이터로 체험 중') && t.includes('Chrome 확장을 연결하면 계정 이름이 보여요') && !(await has('[data-act="logout"]')) && t.includes('연결됨 · 재생·멈춤·이전·다음만 돼요'), t.slice(-120));
+      y.account = { name: '유튜브 하늘', handle: '@haneul', photo: null }; y.emit('state', y.state()); await wait(200); const u = await js(`document.querySelector('.panel').textContent`); ok('설정: YouTube Music 계정 이름', u.includes('유튜브 하늘') && u.includes('@haneul')); await shot('29-ytm-account');
+      ctx.hub.source('spotify'); await wait(200); ok('설정: Spotify로 바꾸면 Spotify 계정', (await js(`document.querySelector('.panel').textContent`)).includes('가짜 데이터로 체험 중')); ctx.hub.source('ytmusic'); await wait(200); }
     await click('.p-head [data-act="back"]', 400);
     // ---- Chrome 확장이 붙어 있을 때: 다음 곡과 플레이리스트 (흉내 낸 확장) ----
     { const song = (id, at) => ({ id, title: '유튜브 ' + id, artist: '유튜브 가수', durationMs: 180000, cover: null, at }), asked = [], slow = { ms: 0 };

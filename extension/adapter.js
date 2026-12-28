@@ -74,6 +74,12 @@ function musicOnDeskAdapter(win, { kick = 700, settle = 100 } = {}) {
     });
   }
 
+  // 지금 로그인한 계정의 이름과 사진. 로그인하지 않았으면 null
+  async function account() {
+    const a = find(await app().networkManager.fetch('/account/account_menu', {}), 'activeAccountHeaderRenderer')[0], name = text(a?.accountName);
+    return name ? { name, handle: text(a.channelHandle), photo: picture(a.accountPhoto) } : null;
+  }
+
   // ---- 재생 ----
   // 막 연 탭에서는 곡만 바뀌고 소리가 나지 않아 한 번 더 부른다
   const ensure = () => win.setTimeout(() => { if (![1, 3].includes(player()?.getPlayerState?.())) player()?.playVideo?.(); }, kick);
@@ -101,7 +107,7 @@ function musicOnDeskAdapter(win, { kick = 700, settle = 100 } = {}) {
   }
   // 지켜보는 대상. 새로 만들어졌는지 알아볼 때 쓴다
   const targets = () => [player(), queueEl(), $('video')];
-  return { can, targets, state, queue, lists, listTracks, playQueue, playList, subscribe,
+  return { can, targets, state, queue, lists, listTracks, account, playQueue, playList, subscribe,
     play: () => player().playVideo(), pause: () => player().pauseVideo(), seek: (to) => player().seekTo(to / 1000, true),
     next: () => $('.next-button.ytmusic-player-bar').click(), prev: () => $('.previous-button.ytmusic-player-bar').click() };
 }

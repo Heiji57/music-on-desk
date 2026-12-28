@@ -35,7 +35,9 @@ function page({ items = [plain('a', '밤 산책'), wrapped('b', 'b-mv', '물결 
   for (const d of drop) delete els[d];
   return { document: { querySelector: (s) => els[s] || null }, setTimeout, clearTimeout, log, asked, st, subs, player, videoEl, els };
 }
+const ACCOUNT = { actions: [{ openPopupAction: { popup: { multiPageMenuRenderer: { header: { activeAccountHeaderRenderer: { accountName: runs('하늘'), channelHandle: runs('@haneul'), accountPhoto: { thumbnails: [{ url: 'https://yt3.ggpht.com/a', width: 108, height: 108 }] } } } } } } }] };
 function defaults(url, body) {
+  if (url === '/account/account_menu') return ACCOUNT;
   if (url !== '/browse') throw new Error('쓰지 않는 주소: ' + url);
   if (body.browseId === 'FEmusic_liked_playlists') return LISTS;
   if (body.browseId === 'VLPLwork') return PAGE1;

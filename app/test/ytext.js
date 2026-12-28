@@ -59,6 +59,10 @@ const tests = {
     const r = Object.fromEntries(app.got.filter((m) => m.t === 'reply').map((m) => [m.id, m]));
     assert.deepEqual([r[1].ok, r[1].data, r[2].data.length, r[3].ok], [true, { ok: true }, 3, true]); assert.ok(w.log.includes('seek 2') && w.log.some((x) => x.payload === 2));
   },
+  async '계정 이름을 알려 주고, 로그인하지 않았으면 비운다'() {
+    const ask = async (opts) => { const b = browser(); b.tab(opts); await wait(20); b.app[0].postMessage({ id: 1, cmd: 'account', args: {} }); await wait(20); return b.last('reply'); };
+    assert.deepEqual((await ask()).data, { name: '하늘', handle: '@haneul', photo: 'https://yt3.ggpht.com/a' }); const out = await ask({ fetch: () => ({ actions: [] }) }); assert.deepEqual([out.ok, out.data], [true, null]);
+  },
   async '모르는 명령과 실패는 오류로 대답한다'() {
     const b = browser(); b.tab({ fetch: () => ({}) }); await wait(20); const app = b.app[0];
     app.postMessage({ id: 1, cmd: 'constructor', args: {} }); app.postMessage({ id: 2, cmd: 'lists', args: {} }); app.postMessage({ id: 3, cmd: 'subscribe', args: {} }); await wait(20);

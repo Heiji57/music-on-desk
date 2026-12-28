@@ -342,6 +342,11 @@
   }
 
   /* ---------- 설정 ---------- */
+  // YouTube Music을 쓰는 중에는 그쪽 계정을 보여 준다. 로그인과 로그아웃은 브라우저에서 한다
+  function ytmAccount(o) {
+    const a = o.account, sub = a ? [a.handle, 'YouTube Music 계정'].filter(Boolean).join(' · ') : o.link === 'ok' ? '계정을 확인하지 못했어요' : 'Chrome 확장을 연결하면 계정 이름이 보여요';
+    return `<div class="set-row" style="min-height:48px"><div style="display:flex;align-items:center;gap:10px;min-width:0">${a?.photo ? `<img class="avatar" src="${esc(a.photo)}" alt="" style="object-fit:cover">` : `<span class="avatar">${a ? esc(Array.from(a.name)[0]) : I.ytm}</span>`}<div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="txt" style="font-weight:650">${esc(a ? a.name : 'YouTube Music')}</span><span class="cap">${esc(sub)}</span></div></div></div>`;
+  }
   function settings(o) {
     const s = o.settings, sp = o.spotify || o, inUse = sp.status !== 'login', has = !!o.ytmOn;
     const seg = (name, key, list) => `<div class="set-row" style="min-height:36px"><span class="lbl">${name}</span><div class="seg" role="radiogroup" aria-label="${name}">${list.map(([v, l]) => `<button class="${v === s[key] ? 'sel' : ''}" role="radio" aria-checked="${v === s[key]}" data-act="set" data-name="${key}" data-val="${v}">${l}</button>`).join('')}</div></div>`;
@@ -363,7 +368,7 @@
         ${kbd('재생 / 일시정지', [s.keys.toggle])}${kbd('다음·이전 · 접기/펼치기', [s.keys.next, s.keys.prev, s.keys.fold])}${kbd('음량 올리기·내리기', [s.keys.volUp, s.keys.volDown])}
         <p class="sec-label">계정</p>
         ${seg('기본 앱', 'defaultSource', [['spotify', 'Spotify'], ['ytmusic', 'YouTube Music']])}
-        <div class="set-row" style="min-height:48px"><div style="display:flex;align-items:center;gap:10px;min-width:0"><span class="avatar">${inUse ? esc(Array.from(name)[0] || '?') : '–'}</span><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="txt" style="font-weight:650">${inUse ? esc(name) : '로그인 전'}</span><span class="cap">${sp.demo ? '가짜 데이터로 체험 중' : inUse ? 'Spotify 계정 연결됨' : 'Spotify 계정을 연결해 주세요'}</span></div></div><button class="btn ghost" data-act="${inUse ? 'logout' : 'login'}">${inUse ? '로그아웃' : '로그인'}</button></div>
+        ${ytm(o) ? ytmAccount(o) : `<div class="set-row" style="min-height:48px"><div style="display:flex;align-items:center;gap:10px;min-width:0"><span class="avatar">${inUse ? esc(Array.from(name)[0] || '?') : '–'}</span><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="txt" style="font-weight:650">${inUse ? esc(name) : '로그인 전'}</span><span class="cap">${sp.demo ? '가짜 데이터로 체험 중' : inUse ? 'Spotify 계정 연결됨' : 'Spotify 계정을 연결해 주세요'}</span></div></div><button class="btn ghost" data-act="${inUse ? 'logout' : 'login'}">${inUse ? '로그아웃' : '로그인'}</button></div>`}
         <div class="set-row" style="min-height:44px"><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="lbl">YouTube Music</span><span class="cap">${has ? (o.link === 'ok' ? '연결됨' : '연결됨 · 재생·멈춤·이전·다음만 돼요') : s.linux ? (s.ytmChrome ? 'Firefox나 Chrome에서 곡을 틀면 연결돼요' : 'Firefox나 전용 창에서 곡을 틀면 연결돼요') : '설치한 YouTube Music 앱에서 곡을 틀면 연결돼요'}</span></div>${has ? `<span class="end" style="color:var(--accent)">${I.check}</span>` : ''}</div>
         <div class="set-row" style="min-height:44px"><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="lbl">Chrome 확장</span><span class="cap">${{ ok: '연결됨 · 다음 곡과 플레이리스트를 볼 수 있어요', old: '확장을 새 버전으로 바꿔 주세요' }[o.link] || '다음 곡과 플레이리스트를 보려면 필요해요'}</span></div>${o.link === 'ok' ? `<span class="end" style="color:var(--accent)">${I.check}</span>` : ''}</div>
         ${s.linux ? `<div class="set-row" style="min-height:44px"><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="lbl">Chrome 탭도 연결</span><span class="cap">다른 사이트 소리도 YouTube Music으로 보여요</span></div><button class="switch${s.ytmChrome ? ' on' : ''}" data-act="ytm-chrome" role="switch" aria-checked="${!!s.ytmChrome}" aria-label="Chrome 탭도 연결"></button></div>` : ''}

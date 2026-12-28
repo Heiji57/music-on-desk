@@ -24,6 +24,8 @@ class YtBridge extends EventEmitter {
   // 지금 보여 주는 곡이 확장에서 온 것일 때만 목록을 쓸 수 있다
   get lists() { return this.cur === 'link' && this.link.status === 'ok' ? this.link : null; }
 
+  async account() { return this.link.status === 'ok' ? this.link.request('account') : null; }
+
   choose(from) {
     const ok = this.link.status === 'ok', l = this.sess.link, b = ok && BROWSER.test(this.sess.back?.app || '') ? null : this.sess.back;
     const to = !ok ? 'back' : l?.status === 'Playing' ? 'link' : b?.status === 'Playing' ? 'back' : l || !b ? 'link' : 'back';

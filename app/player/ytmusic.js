@@ -1,7 +1,7 @@
 // YouTube Music 리모컨. YouTube Music에는 재생을 조종하는 공식 API가 없어, YouTube Music을 튼 앱이나 브라우저가 운영체제에 알려 주는 재생 상태를 받아 쓴다.
 // 그래서 곡 정보와 재생·멈춤·이전·다음·이동만 된다. Chrome 확장(extension/)이 붙어 있으면 다음 곡과 플레이리스트도 보고 튼다. 좋아요·셔플·음량은 YouTube Music 앱에서 한다
 const { EventEmitter } = require('node:events');
-const { track, list } = require('./ytlink');
+const { track, list, account } = require('./ytlink');
 
 const NO = '!YouTube Music에서는 쓸 수 없어요', BROKEN = '!YouTube Music이 바뀌어 목록을 읽지 못해요', MOVED = '!목록이 바뀌었어요. 다시 눌러 주세요';
 // 목록 id에는 앞에 이것을 붙인다. 화면을 바꾸는 사이 늦게 누른 것도 id만 보고 제 서비스로 보낸다
@@ -13,7 +13,7 @@ class YtMusicPlayer extends EventEmitter {
     super();
     this.bridge = deps.bridge || null;
     this.image = deps.image || (() => null);
-    this.sess = null; this.art = null; this.pin = null; this.rev = 0; this.failed = ''; this.cache = new Map(); // failed: 플레이리스트를 못 받은 까닭('broken' 페이지가 바뀜, 'silent' 대답 없음), cache: 받아 둔 플레이리스트와 곡
+    this.sess = null; this.art = null; this.pin = null; this.rev = 0; this.failed = ''; this.account = null; this.cache = new Map(); // failed: 플레이리스트를 못 받은 까닭('broken' 페이지가 바뀜, 'silent' 대답 없음), cache: 받아 둔 플레이리스트와 곡
     this.s = { track: null, playing: false, progressMs: 0, at: Date.now() };
   }
   start() {
@@ -21,10 +21,17 @@ class YtMusicPlayer extends EventEmitter {
     this.bridge.on('state', (s) => this.feed(s));
     this.bridge.on('thumb', (t) => this.thumb(t));
     this.bridge.on('queue', () => { this.rev++; if (this.present) this.emit('state', this.state()); });
-    this.bridge.on('link', () => { this.cache.clear(); this.failed = ''; this.rev++; this.emit('state', this.state()); });
+    this.bridge.on('link', () => { this.cache.clear(); this.failed = ''; this.rev++; this.whoami(); this.emit('state', this.state()); });
     this.bridge.start();
   }
   stop() { this.bridge?.stop(); }
+  // 설정 화면에 보여 줄 계정. 확장이 붙을 때마다 다시 묻는다
+  async whoami() {
+    if (this.link !== 'ok') { this.account = null; return; }
+    const n = this.asked = (this.asked || 0) + 1, a = account(await this.bridge.account().catch(() => null));
+    if (n !== this.asked || this.link !== 'ok') return;
+    this.account = a; this.emit('state', this.state());
+  }
   get present() { return !!this.s.track; }
   get playing() { return this.present && this.s.playing; }
 
@@ -32,7 +39,7 @@ class YtMusicPlayer extends EventEmitter {
   state() {
     const s = this.s, l = this.lists;
     return { source: 'ytmusic', status: 'ready', demo: false, track: s.track, playing: s.playing, progressMs: this.position(), at: Date.now(),
-      shuffle: false, smart: false, repeat: 'off', volume: 0, muted: false, liked: false, context: { listId: l?.items.length ? QUEUE : null }, link: this.link, queueRev: this.rev, listsFailed: this.failed === 'silent', can: { lists: !!l?.can.lists && this.failed !== 'broken', queue: !!l?.can.queue, next: !!this.sess?.next, prev: !!this.sess?.prev, seek: !!(this.sess?.seek && s.track?.durationMs) } };
+      shuffle: false, smart: false, repeat: 'off', volume: 0, muted: false, liked: false, context: { listId: l?.items.length ? QUEUE : null }, link: this.link, account: this.account, queueRev: this.rev, listsFailed: this.failed === 'silent', can: { lists: !!l?.can.lists && this.failed !== 'broken', queue: !!l?.can.queue, next: !!this.sess?.next, prev: !!this.sess?.prev, seek: !!(this.sess?.seek && s.track?.durationMs) } };
   }
   // 운영체제가 알려 준 상태. 앱이 꺼졌거나 아직 곡이 없으면 null
   feed(sess) {

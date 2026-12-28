@@ -62,7 +62,6 @@ class Hub extends EventEmitter {
   state(m = this.main.state()) {
     const both = { listsFrom: this.listsFrom, sources: ['spotify', 'ytmusic'], ytmOn: this.ytm.present, link: this.ytm.link || 'none' };
     if (this.cur !== 'ytm') return { ...m, source: 'spotify', ...both };
-    // 설정 화면의 계정 칸은 YouTube Music을 듣는 중에도 Spotify 연결 상태를 보여 준다
     return { ...this.ytm.state(), ...(this.ytm.present ? {} : { status: 'ytoff', track: null, playing: false }), user: m.user, spotify: { status: m.status, demo: !!m.demo }, ...both };
   }
   // 기본 앱을 바꾼다. 재생 중이면 보던 것을 그대로 둔다
