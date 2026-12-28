@@ -20,20 +20,22 @@ function musicOnDeskAdapter(win, { kick = 700, settle = 100 } = {}) {
   const panel = (i) => i?.playlistPanelVideoRenderer || i?.playlistPanelVideoWrapperRenderer?.primaryRenderer?.playlistPanelVideoRenderer || null;
   const ids = (i) => { const p = panel(i); return p ? [p.videoId, ...find(i.playlistPanelVideoWrapperRenderer?.counterpart, 'playlistPanelVideoRenderer').map((x) => x.videoId)] : []; }; // 노래와 짝인 뮤직비디오도 같은 곡이다
   const track = (p, big) => ({ id: p.videoId, title: text(p.title), artist: text(p.shortBylineText) || text(p.longBylineText), durationMs: ms(text(p.lengthText)), cover: picture(p.thumbnail, big) });
+  const seat = (i) => { const set = panel(i)?.playlistSetVideoId; return set ? { set } : {}; }; // 플레이리스트 안의 자리. 같은 곡이 두 번 들어 있어도 서로 다르다
   const nearest = (items, id, from) => items.reduce((best, i, k) => (ids(i).includes(id) && (best < 0 || Math.abs(k - from) < Math.abs(best - from)) ? k : best), -1);
-  // 플레이리스트를 튼 직후에는 selectedItemIndex가 옛 값이라 재생 중인 곡으로 찾는다
-  function position(q) { const id = player()?.getVideoData?.()?.video_id, at = id ? nearest(q.items, id, q.selectedItemIndex) : -1; return at < 0 ? q.selectedItemIndex : at; }
+  // 플레이리스트를 튼 직후에는 selectedItemIndex가 옛 값이다. 항목에 붙은 selected 표시와 재생 중인 곡으로 찾는다
+  function locate(q, id) { const at = q.items.findIndex((i) => panel(i)?.selected === true); return at >= 0 && ids(q.items[at]).includes(id) ? at : nearest(q.items, id, q.selectedItemIndex); }
+  function position(q) { const id = player()?.getVideoData?.()?.video_id, at = id ? locate(q, id) : -1; return at < 0 ? q.selectedItemIndex : at; }
   // at: 페이지 대기열에서의 번호. 읽을 수 없는 항목은 빼므로 보이는 순서와 다를 수 있다
   function queue() {
     const q = rawQueue();
     if (!q) return { index: -1, items: [] };
-    const now = position(q), items = q.items.flatMap((i, at) => { const p = panel(i); return p?.videoId ? [{ ...track(p), at }] : []; });
+    const now = position(q), items = q.items.flatMap((i, at) => { const p = panel(i); return p?.videoId ? [{ ...track(p), ...seat(i), at }] : []; });
     return { index: items.findIndex((t) => t.at === now), items };
   }
   function state() {
     const p = player(), v = p?.getVideoData?.(), q = rawQueue();
     if (!v?.video_id) return { track: null, playing: false, positionMs: 0 };
-    const at = q ? nearest(q.items, v.video_id, q.selectedItemIndex) : -1;
+    const at = q ? locate(q, v.video_id) : -1;
     const t = at >= 0 ? track(panel(q.items[at]), true) : { id: v.video_id, title: v.title || '', artist: v.author || '', durationMs: 0, cover: null };
     return { track: { ...t, durationMs: Math.round((p.getDuration?.() || 0) * 1000) || t.durationMs }, playing: [1, 3].includes(p.getPlayerState?.()), positionMs: Math.round((p.getCurrentTime?.() || 0) * 1000) };
   }
@@ -59,6 +61,7 @@ function musicOnDeskAdapter(win, { kick = 700, settle = 100 } = {}) {
     return out;
   }
   async function lists() {
+    if (win.ytcfg?.get?.('LOGGED_IN') === false) throw new Error('login');
     return (await all('FEmusic_liked_playlists', ['gridRenderer', 'gridContinuation'])).flatMap((i) => {
       const c = i.musicTwoRowItemRenderer, id = c?.navigationEndpoint?.browseEndpoint?.browseId;
       if (!id?.startsWith('VL') || id === 'VLSS') return []; // '새 재생목록' 버튼과 '나중에 들을 에피소드'는 곡 목록이 아니다
@@ -69,8 +72,9 @@ function musicOnDeskAdapter(win, { kick = 700, settle = 100 } = {}) {
   async function listTracks(listId) {
     return (await all('VL' + listId, ['musicPlaylistShelfRenderer', 'musicPlaylistShelfContinuation'])).flatMap((i) => {
       const r = i.musicResponsiveListItemRenderer, id = r?.playlistItemData?.videoId, col = (k) => text(r.flexColumns?.[k]?.musicResponsiveListItemFlexColumnRenderer?.text);
-      if (!id || r.musicItemRendererDisplayPolicy === 'MUSIC_ITEM_RENDERER_DISPLAY_POLICY_GREY_OUT') return []; // 재생할 수 없는 곡
-      return [{ id, title: col(0), artist: col(1), durationMs: ms(text(r.fixedColumns?.[0]?.musicResponsiveListItemFixedColumnRenderer?.text)), cover: picture(r.thumbnail?.musicThumbnailRenderer?.thumbnail) }];
+      if (!id) return [];
+      const set = r.playlistItemData.playlistSetVideoId, off = /GREY_OUT/.test(r.musicItemRendererDisplayPolicy || ''); // off: 재생할 수 없는 곡
+      return [{ ...(set && { set }), ...(off && { off }), id, title: col(0), artist: col(1), durationMs: ms(text(r.fixedColumns?.[0]?.musicResponsiveListItemFixedColumnRenderer?.text)), cover: picture(r.thumbnail?.musicThumbnailRenderer?.thumbnail) }];
     });
   }
 
@@ -90,8 +94,8 @@ function musicOnDeskAdapter(win, { kick = 700, settle = 100 } = {}) {
     ensure();
     return { ok: true };
   }
-  // 두 값만 넘긴다. 응답에 든 이동 정보를 그대로 넘기면 대기열이 비었다
-  function playList({ listId, trackId }) { app().handleNavigationEndpoint({ watchEndpoint: { videoId: trackId, playlistId: listId } }); ensure(); }
+  // 필요한 값만 넘긴다. 응답에 든 이동 정보를 그대로 넘기면 대기열이 비었다. setId가 없으면 같은 곡 가운데 첫 번째가 나온다
+  function playList({ listId, trackId, setId }) { app().handleNavigationEndpoint({ watchEndpoint: { videoId: trackId, playlistId: listId, ...(setId && { playlistSetVideoId: setId }) } }); ensure(); }
 
   function can() {
     return { queue: !!rawQueue(), playQueue: !!rawQueue() && typeof queueEl().dispatch === 'function', lists: typeof app()?.networkManager?.fetch === 'function', playList: typeof app()?.handleNavigationEndpoint === 'function' };

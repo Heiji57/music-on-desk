@@ -3,7 +3,7 @@ function musicOnDeskPage(win, make) {
   const a = make(win), say = (m) => win.postMessage({ mod: 1, to: 'ext', m }, win.location.origin);
   const DO = new Map(Object.entries({
     account: () => a.account(), lists: () => a.lists(), listTracks: (x) => a.listTracks(String(x.listId)),
-    playQueue: (x) => a.playQueue({ index: Number(x.index), trackId: String(x.trackId) }), playList: (x) => a.playList({ listId: String(x.listId), trackId: String(x.trackId) }),
+    playQueue: (x) => a.playQueue({ index: Number(x.index), trackId: String(x.trackId) }), playList: (x) => a.playList({ listId: String(x.listId), trackId: String(x.trackId), ...(x.setId && { setId: String(x.setId) }) }),
     play: () => a.play(), pause: () => a.pause(), next: () => a.next(), prev: () => a.prev(), seek: (x) => a.seek(Number(x.ms))
   }));
   let can = '', queue = '', last = null, off = null, at = [];

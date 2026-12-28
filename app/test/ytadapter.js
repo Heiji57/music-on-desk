@@ -1,7 +1,7 @@
 // YouTube Music 페이지 내부를 읽는 확장의 adapter.js를 확인한다
 const assert = require('node:assert/strict');
 const { createAdapter } = require('../../extension/adapter');
-const { page, plain, row, more } = require('./fixtures/ytm');
+const { page, plain, marked, row, more } = require('./fixtures/ytm');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const tests = {
@@ -17,6 +17,11 @@ const tests = {
     assert.equal(createAdapter(page({ selected: 2, video: '' })).queue().index, 2, '모르면 선택된 번호');
   },
   '같은 곡이 여러 번 있으면 선택된 자리를 믿는다'() { assert.equal(createAdapter(page({ items: [plain('x', '1'), plain('y', '2'), plain('x', '3')], selected: 2, video: 'x' })).queue().index, 2); },
+  '번호가 옛 값이어도 페이지가 표시해 둔 자리를 먼저 믿는다'() {
+    const items = () => [plain('x', '1'), plain('y', '2'), marked(plain('x', '3'), 'S3')], q = createAdapter(page({ items: items(), selected: 0, video: 'x' })).queue();
+    assert.deepEqual([q.index, q.items[2].set, q.items[0].set], [2, 'S3', undefined]); assert.equal(createAdapter(page({ items: items(), selected: 0, video: 'x' })).state().track.title, '3');
+    assert.equal(createAdapter(page({ items: items(), selected: 0, video: 'y' })).queue().index, 1, '표시가 늦으면 재생 중인 곡');
+  },
   '읽을 수 없는 항목이 섞여도 번호가 밀리지 않는다'() {
     const w = page({ items: [plain('a', '1'), { somethingNew: {} }, plain('c', '3')], video: 'c' }), a = createAdapter(w), q = a.queue();
     assert.deepEqual([q.items.map((t) => t.id), q.items.map((t) => t.at), q.index], [['a', 'c'], [0, 2], 1]);
@@ -33,12 +38,13 @@ const tests = {
   async '플레이리스트 목록'() {
     assert.deepEqual((await createAdapter(page()).lists()).map((l) => [l.id, l.name, l.count, l.liked]), [['LM', '좋아요 표시한 음악', null, true], ['PLwork', '작업할 때', 139, false], ['RDmix', '윤슬 10 라디오', null, false]]);
   },
-  async '긴 플레이리스트는 끝까지 이어받고, 추천 곡과 재생할 수 없는 곡은 뺀다'() {
+  async '긴 플레이리스트는 끝까지 이어받고, 추천 곡은 빼고, 재생할 수 없는 곡은 표시해서 둔다'() {
     const w = page(), t = await createAdapter(w).listTracks('PLwork');
-    assert.equal(t.length, 137);
+    assert.equal(t.length, 138); assert.deepEqual([t[137].id, t[137].off, t[136].off, t[3].set], ['v138', true, undefined, 'S3']);
     assert.deepEqual([t[0].id, t[0].title, t[0].artist, t[0].durationMs, t[136].id], ['v0', '곡 0', '하늘정원', 198000, 'v136']);
     assert.deepEqual(w.asked, [['/browse', { browseId: 'VLPLwork' }], ['/browse', { continuation: 'T1' }]]);
   },
+  async '로그인하지 않았으면 그렇다고 알린다'() { const w = page({ loggedIn: false }); await assert.rejects(createAdapter(w).lists(), /^Error: login/); assert.equal(w.asked.length, 0); },
   async '같은 이어받기 표시가 거듭 와도 멈춘다'() {
     const w = page({ fetch: () => ({ onResponseReceivedActions: [{ appendContinuationItemsAction: { continuationItems: [row(1), more('SAME')] } }] }) });
     assert.equal((await createAdapter(w).listTracks('PLx')).length, 2);
@@ -59,6 +65,7 @@ const tests = {
     assert.deepEqual(go(0, 'zz'), [false, undefined], '없으면 아무것도 틀지 않는다');
   },
   '플레이리스트 재생에는 두 값만 넘긴다'() { const w = page(); createAdapter(w).playList({ listId: 'PLwork', trackId: 'v3', index: 3 }); assert.deepEqual(w.log, [{ watchEndpoint: { videoId: 'v3', playlistId: 'PLwork' } }]); },
+  '두 번 든 곡은 누른 자리까지 알려 준다'() { const w = page(); createAdapter(w).playList({ listId: 'PLwork', trackId: 'v3', setId: 'S3' }); assert.deepEqual(w.log, [{ watchEndpoint: { videoId: 'v3', playlistId: 'PLwork', playlistSetVideoId: 'S3' } }]); },
   async '누른 뒤 소리가 나지 않으면 재생을 한 번 더 부른다'() {
     const w = page({ state: -1 }), a = createAdapter(w, { kick: 20 }); a.playQueue({ index: 1, trackId: 'b' }); await wait(50); assert.equal(w.log.at(-1), 'play');
     const p = page({ state: 1 }), b = createAdapter(p, { kick: 20 }); b.playQueue({ index: 1, trackId: 'b' }); await wait(50); assert.equal(p.log.length, 1);

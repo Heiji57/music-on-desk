@@ -148,12 +148,12 @@ const sess = (x) => ({ app: 'Chrome._crx_cinhimbnkkghhklpknlkffjgod', status: 'P
 
   // Client ID가 없을 때: 가짜 곡 없이 비어 있다가 YouTube Music을 틀면 그쪽만 보여 준다
   { const br = new FakeBridge(), y = new YtMusicPlayer({ bridge: br }), h = new Hub(new NoSpotify(), y, [...MockPlayer.COMMANDS, 'source']); h.start();
-    let s = h.state(); assert.ok(s.status === 'off' && !s.track && !s.demo && !s.user && !s.sources.length);
-    assert.deepEqual(h.playlists(), []); assert.throws(() => h.search('q'), /Client ID/); assert.throws(() => h.toggle(), /Client ID/);
-    br.emit('state', sess({ status: 'Paused' })); s = h.state();
-    assert.ok(s.source === 'ytmusic' && s.sources.join() === 'ytmusic' && s.spotify.status === 'off', '멈춰 있어도 보여 주고, 바꿀 곳은 없다');
+    let s = h.state(); assert.ok(s.source === 'ytmusic' && s.status === 'ytoff' && !s.track && !s.demo && !s.user && s.spotify.status === 'off' && s.sources.length === 2);
+    h.source('spotify'); assert.equal(h.state().status, 'off'); assert.deepEqual(h.playlists(), []); assert.throws(() => h.search('q'), /Client ID/); assert.throws(() => h.toggle(), /Client ID/);
+    h.source('ytmusic'); br.emit('state', sess({ status: 'Paused' })); s = h.state();
+    assert.ok(s.source === 'ytmusic' && s.status === 'ready' && s.sources.length === 2, '멈춰 있어도 보여 준다');
     h.toggle(); assert.equal(br.sent.at(-1), 'play');
-    br.emit('state', null); assert.equal(h.state().status, 'off'); }
+    br.emit('state', null); assert.equal(h.state().status, 'ytoff'); }
 
   // ---- 실제 도우미 (Windows만) ----
   if (process.platform === 'win32') {

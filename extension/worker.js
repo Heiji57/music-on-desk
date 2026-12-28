@@ -13,11 +13,16 @@ function startWorker(chrome) {
   const tell = (m) => { try { app?.postMessage(m); } catch { /* 막 끊겼다 */ } };
   const hello = (t) => tell({ t: 'hello', protocol: PROTOCOL, version: chrome.runtime.getManifest().version, can: t.can });
   function intro() { const t = tabs.get(active); if (!t?.can) return; hello(t); if (t.queue) tell(t.queue); if (t.state) tell(t.state); }
+  // 앱에서 '보기'를 누르면 그 탭을 앞으로 가져온다
+  async function show(port, id) {
+    try { const t = await chrome.tabs.update(port.sender.tab.id, { active: true }); await chrome.windows.update(t.windowId, { focused: true }); tell({ t: 'reply', id, ok: true, data: null }); }
+    catch (e) { tell({ t: 'reply', id, ok: false, error: String(e?.message || e) }); }
+  }
   function dial() {
     if (app || !tabs.size) return;
     chrome.alarms.clear('retry'); tried = Date.now();
     const p = app = chrome.runtime.connectNative(HOST);
-    p.onMessage.addListener((m) => { const port = active; if (port) port.postMessage(m); else tell({ t: 'reply', id: m?.id, ok: false, error: '탭 없음' }); });
+    p.onMessage.addListener((m) => { const port = active; if (port && m?.cmd === 'show') show(port, m.id); else if (port) port.postMessage(m); else tell({ t: 'reply', id: m?.id, ok: false, error: '탭 없음' }); });
     p.onDisconnect.addListener(() => {
       void chrome.runtime.lastError; // 앱이 꺼져 있거나 연결 등록이 없다. 읽어 두지 않으면 오류로 남는다
       if (app !== p) return;

@@ -8,7 +8,7 @@ const { encode, decoder, endpoint } = require('./frame');
 const { readArt } = require('./ytmpris');
 
 const PROTOCOL = 1, NONE = { queue: false, playQueue: false, lists: false, playList: false };
-const SILENT = '!YouTube Music이 응답하지 않아요';
+const SILENT = '!YouTube Music이 응답하지 않아요', LOGIN = '!YouTube Music에 로그인하면 플레이리스트가 보여요';
 const str = (v, max = 300) => (typeof v === 'string' ? v.slice(0, max) : '');
 const num = (v) => (Number.isFinite(v) && v > 0 ? Math.round(v) : 0);
 const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -16,7 +16,8 @@ const obj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 function picture(url) {
   try { const u = new URL(url); return u.protocol === 'https:' && /\.(ytimg|googleusercontent|ggpht)\.com$/.test(u.hostname) ? u.href : null; } catch { return null; }
 }
-const track = (t) => (obj(t) && typeof t.id === 'string' && t.id && typeof t.title === 'string' ? { id: str(t.id, 64), title: str(t.title), artist: str(t.artist), durationMs: num(t.durationMs), cover: picture(t.cover) } : null);
+// set: 플레이리스트 안의 자리, off: 재생할 수 없는 곡. 없으면 넣지 않는다
+const track = (t) => (obj(t) && typeof t.id === 'string' && t.id && typeof t.title === 'string' ? { id: str(t.id, 64), title: str(t.title), artist: str(t.artist), durationMs: num(t.durationMs), cover: picture(t.cover), ...(typeof t.set === 'string' && t.set && { set: str(t.set, 64) }), ...(t.off === true && { off: true }) } : null);
 
 // 확장이 준 플레이리스트 하나
 const list = (l) => (obj(l) && typeof l.id === 'string' && l.id && typeof l.name === 'string' ? { id: str(l.id, 128), name: str(l.name), count: Number.isInteger(l.count) && l.count >= 0 ? l.count : null, cover: picture(l.cover), liked: l.liked === true } : null);
@@ -37,6 +38,9 @@ class YtLink extends EventEmitter {
   get can() { return this.cur?.can || NONE; }
   get items() { return this.cur?.items || []; }
   get index() { return this.cur ? this.cur.index : -1; }
+
+  // 확장이 붙은 브라우저들의 프로세스 번호(리눅스). 운영체제가 알려 주는 재생 상태가 같은 브라우저의 것인지 가려낼 때 쓴다
+  get pids() { return [...this.conns].filter((c) => c.ok && c.pid).map((c) => c.pid); }
 
   async start() {
     if (this.server || this.stopped) return;
@@ -73,6 +77,7 @@ class YtLink extends EventEmitter {
     });
   }
   hear(c, m) {
+    if (m.t === 'relay') { if (Number.isInteger(m.pid) && m.pid > 1) c.pid = m.pid; return; }
     if (m.t === 'hello') {
       c.old = m.protocol !== PROTOCOL; c.ok = !c.old;
       c.can = c.ok ? Object.fromEntries(Object.keys(NONE).map((k) => [k, !!obj(m.can) && m.can[k] === true])) : NONE;
@@ -86,7 +91,7 @@ class YtLink extends EventEmitter {
       c.sess = t && { app: 'extension', id: t.id, status: c.playing ? 'Playing' : 'Paused', title: t.title, artist: t.artist, album: '', pos: num(m.positionMs), end: t.durationMs, at: c.at, next: true, prev: true, seek: t.durationMs > 0, art: t.cover };
       this.publish();
     } else if (m.t === 'queue' && Array.isArray(m.items)) {
-      c.items = m.items.slice(0, 1000).flatMap((x) => { const t = track(x); return t && Number.isInteger(x.at) ? [{ ...t, at: x.at }] : []; });
+      c.items = m.items.slice(0, 5000).flatMap((x) => { const t = track(x); return t && Number.isInteger(x.at) ? [{ ...t, at: x.at }] : []; });
       c.index = Number.isInteger(m.index) && m.index < c.items.length ? m.index : -1;
       if (c === this.cur) this.emit('queue');
     } else if (m.t === 'reply') {
@@ -95,7 +100,7 @@ class YtLink extends EventEmitter {
       this.asks.delete(m.id); clearTimeout(a.t);
       if (m.ok === true) return a.ok(m.data);
       console.error('YouTube Music 확장', a.cmd, str(m.error));
-      a.no(new Error(/^shape/.test(str(m.error)) ? '!YouTube Music이 바뀌어 목록을 읽지 못해요' : SILENT));
+      a.no(new Error(/^login/.test(str(m.error)) ? LOGIN : /^shape/.test(str(m.error)) ? '!YouTube Music이 바뀌어 목록을 읽지 못해요' : SILENT));
     }
   }
   publish() {
@@ -132,4 +137,4 @@ class YtLink extends EventEmitter {
     clearTimeout(this.later); this.later = setTimeout(() => this.publish(), this.resync); // 듣지 않았으면 화면을 실제 상태로 되돌린다
   }
 }
-module.exports = { YtLink, track, list, account };
+module.exports = { YtLink, LOGIN, track, list, account };

@@ -11,8 +11,8 @@ class Hub extends EventEmitter {
   // opts: preferred(기본 앱: 'spotify' 또는 'ytmusic'), open(YouTube Music을 여는 함수)
   constructor(main, ytm, commands, opts = {}) {
     super();
-    const home = opts.preferred === 'ytmusic' ? 'ytm' : 'main';
-    Object.assign(this, { main, ytm, home, cur: home, manual: false, was: { main: false, ytm: false }, had: { main: false, ytm: false }, rest: 0, open: opts.open });
+    Object.assign(this, { main, ytm, preferred: opts.preferred, manual: false, was: { main: false, ytm: false }, had: { main: false, ytm: false }, rest: 0, open: opts.open });
+    this.cur = this.home;
     for (const c of commands) {
       if (c in this) continue; // source처럼 여기서 직접 하는 명령
       if (PLAYBACK.includes(c)) this[c] = (...a) => this[this.cur][c](...a);
@@ -26,6 +26,8 @@ class Hub extends EventEmitter {
     main.on('state', () => this.changed());
     ytm.on('state', () => this.changed());
   }
+  // 둘 다 쉴 때 보여 줄 곳. Client ID가 없으면 Spotify를 쓸 수 없으므로 YouTube Music
+  get home() { return this.preferred === 'ytmusic' || this.main.state().status === 'off' ? 'ytm' : 'main'; }
   get demo() { return this.main.demo; }
   get visible() { return this.main.visible; }
   set visible(v) { this.main.visible = v; }
@@ -60,20 +62,22 @@ class Hub extends EventEmitter {
     this.emit('state', this.state(m));
   }
   state(m = this.main.state()) {
-    // Client ID가 없어 쓸 수 없는 Spotify로는 바꾸는 버튼을 두지 않는다
-    const sources = m.status === 'off' ? (this.ytm.present ? ['ytmusic'] : []) : ['spotify', 'ytmusic'];
-    const both = { listsFrom: this.listsFrom, sources, ytmOn: this.ytm.present, link: this.ytm.link || 'none', account: this.ytm.account || null };
+    const both = { listsFrom: this.listsFrom, sources: ['spotify', 'ytmusic'], ytmOn: this.ytm.present, link: this.ytm.link || 'none', account: this.ytm.account || null };
     if (this.cur !== 'ytm') return { ...m, source: 'spotify', ...both };
-    return { ...this.ytm.state(), ...(this.ytm.present ? {} : { status: 'ytoff', track: null, playing: false }), user: m.user, spotify: { status: m.status, demo: !!m.demo }, ...both };
+    return { ...this.ytm.state(), ...(this.ytm.present ? {} : { status: both.link === 'ok' ? 'ytidle' : 'ytoff', track: null, playing: false }), user: m.user, spotify: { status: m.status, demo: !!m.demo }, ...both };
   }
   // 기본 앱을 바꾼다. 재생 중이면 보던 것을 그대로 둔다
   setPreferred(name) {
-    this.home = name === 'ytmusic' ? 'ytm' : 'main';
+    this.preferred = name;
     if (!this.was.main && !this.was.ytm) Object.assign(this, { cur: this.home, manual: false });
     this.emit('state', this.state());
   }
   spotifyLists(...a) { return this.main.playlists(...a); } // 검색·담기 화면은 늘 Spotify 플레이리스트를 쓴다
-  openYtm() { return this.open?.(); }
+  // 탭이 이미 열려 있으면 그 탭을 보여 주고, 안 되면 새로 연다
+  async openYtm() {
+    if (this.ytm.link === 'ok') try { return await this.ytm.show(); } catch (e) { console.error('YouTube Music 탭 보기', e.message); }
+    return this.open?.();
+  }
   // 화면에서 조종할 곳을 직접 고른다. 다음에 어느 쪽이든 재생을 시작할 때까지 유지된다. 꺼져 있는 YouTube Music도 고를 수 있다(여는 버튼을 보여 준다)
   source(name) {
     Object.assign(this, { cur: name === 'ytmusic' ? 'ytm' : 'main', manual: true });

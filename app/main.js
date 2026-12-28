@@ -80,7 +80,7 @@ const COMMANDS = [...MockPlayer.COMMANDS, 'source', 'openYtm', 'spotifyLists'];
 function createPlayer() {
   const fallback = process.env.GYEOTNUN_DEMO ? null : process.platform === 'win32' ? new Smtc({ dir: app.getPath('userData') }) : LINUX ? new YtMpris({ anyChrome: settings.chromeTabs === true }) : null;
   const bridge = process.env.GYEOTNUN_DEMO ? null : new YtBridge({ link: new YtLink(), fallback }); // 확장이 있으면 다음 곡과 플레이리스트까지, 없으면 fallback으로 기본 조작만
-  return new Hub(createSpotify(), new YtMusicPlayer({ bridge, image: ytmImage }), COMMANDS, { preferred: settings.defaultSource, open: () => openYtm({ openExternal: (u) => shell.openExternal(u) }) });
+  return new Hub(createSpotify(), new YtMusicPlayer({ bridge, image: ytmImage }), COMMANDS, { preferred: settings.defaultSource, open: () => openYtm({ openExternal: (u) => shell.openExternal(u), openPath: (f) => shell.openPath(f) }) });
 }
 function createSpotify() {
   if (process.env.GYEOTNUN_DEMO) return process.env.GYEOTNUN_DEMO === 'off' ? new NoSpotify() : new MockPlayer(); // off: Client ID가 없는 화면 (시험용)

@@ -2,7 +2,7 @@
 // 확장이 붙어 있으면 확장을 쓰고, 없거나 끊기면 기존 길로 돌아간다. 목록과 대기열은 확장에만 있다
 const { EventEmitter } = require('node:events');
 
-// 확장이 도는 브라우저가 운영체제에도 알려 주는 같은 곡(또는 다른 사이트의 소리). 확장이 있으면 볼 필요가 없다
+// 운영체제가 알려 주는 것 가운데 Chrome 계열 브라우저의 것. 확장이 도는 브라우저라면 볼 필요가 없다
 const BROWSER = /\.instance\d+$|_crx_|music\.youtube\.com/i;
 
 class YtBridge extends EventEmitter {
@@ -13,7 +13,8 @@ class YtBridge extends EventEmitter {
       b?.on('state', (s) => { this.sess[k] = s; this.choose(k); });
       b?.on('thumb', (t) => { this.art[k] = t; if (this.cur === k) this.emit('thumb', t); });
     }
-    link.on('link', () => { this.choose(); this.emit('link'); });
+    if (fallback) fallback.hide = (app) => this.hidden(app);
+    link.on('link', () => { this.choose(); this.emit('link'); fallback?.changed?.(); });
     link.on('queue', () => { if (this.cur === 'link') this.emit('queue'); });
   }
   start() { this.link.start(); this.fallback?.start(); }
@@ -26,8 +27,17 @@ class YtBridge extends EventEmitter {
 
   async account() { return this.link.status === 'ok' ? this.link.request('account') : null; }
 
+  show() { return this.link.request('show'); }
+
+  // 확장이 이미 알려 주는 브라우저의 것인지. 확장이 없는 다른 브라우저나 프로필에서 튼 것은 보여 준다
+  hidden(app, title) {
+    if (this.link.status !== 'ok' || !BROWSER.test(app || '')) return false;
+    if (title && title === this.sess.link?.title) return true;
+    const pid = /\.instance(\d+)$/.exec(app)?.[1], pids = this.link.pids || [];
+    return !!pid && (!pids.length || pids.includes(Number(pid))); // Windows는 프로세스 번호를 몰라 제목으로만 가린다
+  }
   choose(from) {
-    const ok = this.link.status === 'ok', l = this.sess.link, b = ok && BROWSER.test(this.sess.back?.app || '') ? null : this.sess.back;
+    const ok = this.link.status === 'ok', l = this.sess.link, b = this.hidden(this.sess.back?.app, this.sess.back?.title) ? null : this.sess.back;
     const to = !ok ? 'back' : l?.status === 'Playing' ? 'link' : b?.status === 'Playing' ? 'back' : l || !b ? 'link' : 'back';
     const moved = to !== this.cur, s = to === 'link' ? l : b;
     this.cur = to;

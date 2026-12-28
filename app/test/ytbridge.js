@@ -16,8 +16,8 @@ class Link extends Back {
 const sess = (app, x = {}) => ({ app, id: app === 'extension' ? 'a' : undefined, status: 'Playing', title: app, artist: '가수', pos: 0, end: 200000, at: Date.now(), next: true, prev: true, seek: true, ...x });
 const CHROME = 'org.mpris.MediaPlayer2.chromium.instance4242', FIREFOX = 'org.mpris.MediaPlayer2.firefox.instance_1_23', PWA = 'Chrome._crx_cinhimbnkkghhklpknlkffjgod';
 const song = (id, at) => ({ id, title: '곡 ' + id, artist: '가수', durationMs: 1000, cover: null, at });
-function make() {
-  const link = new Link(), back = new Back(), b = new YtBridge({ link, fallback: back }), y = new YtMusicPlayer({ bridge: b }), seen = [];
+function make(retry = []) {
+  const link = new Link(), back = new Back(), b = new YtBridge({ link, fallback: back }), y = new YtMusicPlayer({ bridge: b, retry }), seen = [];
   b.on('state', (s) => seen.push(s)); y.start();
   return { link, back, b, y, seen, now: () => seen.at(-1)?.title ?? null };
 }
@@ -28,7 +28,14 @@ const CMDS = ['toggle', 'playlists', 'playlistTracks', 'nextTracks', 'upNext', '
 
 const tests = {
   '확장이 붙으면 같은 브라우저가 운영체제에 알려 준 것은 무시한다'() {
-    for (const app of [CHROME, PWA]) { const h = make(); h.back.emit('state', sess(app)); assert.equal(h.now(), app); h.link.up(); assert.equal(h.now(), null); h.link.emit('state', sess('extension')); assert.equal(h.now(), 'extension'); h.back.emit('state', sess(app, { title: '다른 사이트' })); assert.equal(h.now(), 'extension'); }
+    for (const pids of [[], [4242]]) { const h = make(); h.back.emit('state', sess(CHROME)); assert.equal(h.now(), CHROME); h.link.pids = pids; h.link.up(); assert.equal(h.now(), null); h.link.emit('state', sess('extension')); assert.equal(h.now(), 'extension'); h.link.emit('state', sess('extension', { status: 'Paused' })); h.back.emit('state', sess(CHROME, { title: '다른 사이트' })); assert.equal(h.now(), 'extension'); }
+  },
+  '확장이 없는 다른 Chrome에서 튼 것은 보여 준다'() {
+    const h = make(); h.link.pids = [1]; h.link.up(); h.back.emit('state', sess(CHROME)); assert.equal(h.now(), CHROME); h.link.emit('state', sess('extension', { status: 'Paused' })); assert.equal(h.now(), CHROME); h.link.emit('state', sess('extension')); assert.equal(h.now(), 'extension');
+    assert.deepEqual([h.back.hide(CHROME), h.back.hide(CHROME.replace('4242', '1')), h.back.hide(FIREFOX)], [false, true, false]); h.link.down(); assert.equal(h.back.hide(CHROME.replace('4242', '1')), false);
+  },
+  'Windows: 제목이 같으면 같은 곡으로 보고, 다르면 다른 프로필의 것으로 본다'() {
+    const h = make(); h.link.up(); h.link.emit('state', sess('extension', { title: '밤 산책', status: 'Paused' })); h.back.emit('state', sess(PWA, { title: '밤 산책' })); assert.equal(h.seen.at(-1).app, 'extension'); h.back.emit('state', sess(PWA, { title: '다른 곡' })); assert.equal(h.now(), '다른 곡');
   },
   'Firefox가 재생 중이고 확장 쪽이 쉬면 Firefox'() {
     const h = make(); h.link.up(); h.link.emit('state', sess('extension', { status: 'Paused' })); h.back.emit('state', sess(FIREFOX)); assert.equal(h.now(), FIREFOX); h.b.send('pause'); assert.deepEqual([h.back.sent, h.link.sent], [['pause'], []]); assert.equal(h.y.state().can.lists, false, 'Firefox의 대기열은 모른다');
@@ -46,16 +53,17 @@ const tests = {
   },
   async '다음 재생이 맨 앞에 오고 그 뒤에 플레이리스트'() {
     const h = make(); queued(h); h.link.answers.lists = [{ id: 'LM', name: '좋아요 표시한 음악', count: null, cover: null, liked: true }, { id: 'PL1', name: '작업할 때', count: 139, cover: 'https://evil.test/x', liked: false }, { nope: 1 }];
-    assert.deepEqual((await h.y.playlists()).map((l) => [l.id, l.name, l.count, l.own, !!l.pinned, l.cover]), [['ytm:queue', '다음 재생', 4, false, true, null], ['ytm:LM', '좋아요 표시한 음악', null, false, true, null], ['ytm:PL1', '작업할 때', 139, false, false, null]]);
+    assert.deepEqual((await h.y.playlists()).map((l) => [l.id, l.name, l.count, l.own, !!l.pinned, l.cover]), [['ytm:queue', '지금 재생목록', 5, false, true, null], ['ytm:LM', '좋아요 표시한 음악', null, false, true, null], ['ytm:PL1', '작업할 때', 139, false, false, null]]);
     await h.y.playlists(); assert.equal(h.link.asked.length, 1, '잠깐은 받아 둔 것을 쓴다'); await h.y.playlists(null, true); assert.equal(h.link.asked.length, 2);
   },
-  async '다음 재생은 지금 곡부터 보여 준다'() {
-    const h = make(); queued(h); assert.deepEqual((await h.y.playlistTracks('ytm:queue')).map((t) => t.id), ['b', 'c', 'd', 'e']); assert.deepEqual([(await h.y.nextTracks()).map((t) => t.id), await h.y.upNext()], [['c', 'd', 'e'], ['c', 'd', 'e']]);
-    const s = h.y.state(); assert.deepEqual([s.track.id, s.context.listId, s.can.lists, s.can.queue, s.link], ['b', 'ytm:queue', true, true, 'ok']);
+  async '지금 재생목록은 이미 재생한 곡까지, 이어질 곡은 지금 곡 뒤만'() {
+    const h = make(); queued(h); assert.deepEqual((await h.y.playlistTracks('ytm:queue')).map((t) => t.id), ['a', 'b', 'c', 'd', 'e']); assert.deepEqual([(await h.y.nextTracks()).map((t) => t.id), await h.y.upNext()], [['c', 'd', 'e'], ['c', 'd', 'e']]);
+    const s = h.y.state(); assert.deepEqual([s.track.id, s.queueAt, s.context.listId, s.can.lists, s.can.queue, s.link], ['b', 1, 'ytm:queue', true, true, 'ok']);
+    h.link.items[1].set = 'S1'; assert.equal(h.y.state().trackSet, 'S1');
   },
   async '대기열이 바뀌면 번호가 오른다'() { const h = make(); queued(h); const r = h.y.state().queueRev; let n = 0; h.y.on('state', () => n++); h.link.items = [song('z', 0)]; h.link.emit('queue'); assert.ok(h.y.state().queueRev > r && n === 1); },
   async '다음 재생을 누르면 대기열의 그 자리로'() {
-    const h = make(); queued(h); h.link.answers.playQueue = { ok: true }; await h.y.playList('ytm:queue', 2, undefined, 'd'); assert.deepEqual(h.link.asked, [['playQueue', { index: 13, trackId: 'd' }]]);
+    const h = make(); queued(h); h.link.answers.playQueue = { ok: true }; await h.y.playList('ytm:queue', 0, undefined, 'a'); assert.deepEqual(h.link.asked.pop(), ['playQueue', { index: 10, trackId: 'a' }], '이미 재생한 곡'); await h.y.playList('ytm:queue', 3, undefined, 'd'); assert.deepEqual(h.link.asked, [['playQueue', { index: 13, trackId: 'd' }]]);
     h.link.items = 'abxde'.split('').map((c, i) => song(c, i + 20)); await h.y.playList('ytm:queue', 0, undefined, 'e'); assert.deepEqual(h.link.asked.at(-1), ['playQueue', { index: 24, trackId: 'e' }], '화면을 본 뒤 바뀌었으면 그 곡을 찾는다');
   },
   async '그새 없어진 곡은 틀지 않고 알린다'() {
@@ -68,6 +76,16 @@ const tests = {
     await h.y.playList('ytm:PL1', 0); assert.deepEqual(h.link.asked.at(-1), ['playList', { listId: 'PL1', trackId: 'p0' }], '곡을 모르면 첫 곡'); assert.equal(h.link.asked.filter((x) => x[0] === 'listTracks').length, 1);
     h.link.answers.listTracks = []; await assert.rejects(async () => h.y.playList('ytm:PL2', 0), /!재생할 수 있는 곡이 없어요/);
   },
+  async '두 번 든 곡은 누른 자리를, 곡을 모르면 재생할 수 있는 첫 곡을 튼다'() {
+    const h = make(); queued(h); h.link.answers.listTracks = [{ ...song('x'), off: true, set: 'S0' }, { ...song('p1'), set: 'S1' }, { ...song('p1'), set: 'S2' }]; assert.deepEqual((await h.y.playlistTracks('ytm:PL1')).map((t) => [t.id, t.off, t.set]), [['x', true, 'S0'], ['p1', undefined, 'S1'], ['p1', undefined, 'S2']]);
+    await h.y.playList('ytm:PL1', 2, undefined, 'p1', 'S2'); assert.deepEqual(h.link.asked.at(-1), ['playList', { listId: 'PL1', trackId: 'p1', setId: 'S2' }]); await h.y.playList('ytm:PL1', 0); assert.deepEqual(h.link.asked.at(-1), ['playList', { listId: 'PL1', trackId: 'p1', setId: 'S1' }]);
+  },
+  async '플레이리스트를 못 불러오면 전에 받은 것을 보여 주고, 뒤에서 다시 불러온다'() {
+    const h = make([10, 10]); queued(h); h.link.answers.lists = [{ id: 'PL1', name: '작업할 때' }]; await h.y.playlists(); const e = h.link.answers.lists = new Error('!YouTube Music이 응답하지 않아요'); assert.equal((await h.y.playlists(null, true)).length, 2); assert.equal(h.y.state().listsFailed, '');
+    const g = make([10, 10]); queued(g); g.link.answers.lists = e; await g.y.playlists(); assert.equal(g.y.state().listsFailed, 'silent'); g.link.answers.lists = [{ id: 'PL1', name: '작업할 때' }]; await new Promise((r) => setTimeout(r, 40)); assert.equal(g.y.state().listsFailed, ''); assert.equal((await g.y.playlists()).length, 2);
+    const k = make([5, 5]); queued(k); k.link.answers.lists = e; await k.y.playlists(); await new Promise((r) => setTimeout(r, 60)); assert.equal(k.link.asked.length, 3, '두 번만 다시 부른다'); h.y.stop();
+  },
+  async '로그인하지 않았으면 그렇다고 알린다'() { const h = make(); queued(h); h.link.answers.lists = new Error('!YouTube Music에 로그인하면 플레이리스트가 보여요'); assert.equal((await h.y.playlists()).length, 1); assert.deepEqual([h.y.state().listsFailed, h.y.state().can.lists], ['login', true]); },
   async '플레이리스트를 못 읽어도 다음 재생은 나온다'() {
     const h = make(); queued(h); h.link.answers.lists = new Error('!YouTube Music이 바뀌어 목록을 읽지 못해요'); assert.deepEqual((await h.y.playlists()).map((l) => l.id), ['ytm:queue']); assert.equal(h.y.state().can.lists, false);
     h.link.answers.lists = []; await h.y.playlists(null, true); assert.equal(h.y.state().can.lists, true, '되면 다시 켠다');
@@ -75,8 +93,8 @@ const tests = {
   },
   async '플레이리스트가 대답하지 않으면 못 불러왔다고 알리고, 다시 부르면 된다'() {
     const h = make(); queued(h); h.link.answers.lists = new Error('!YouTube Music이 응답하지 않아요'); assert.deepEqual((await h.y.playlists()).map((l) => l.id), ['ytm:queue']);
-    assert.deepEqual([h.y.state().listsFailed, h.y.state().can.lists], [true, true]);
-    h.link.answers.lists = [{ id: 'PL1', name: '작업할 때' }]; assert.equal((await h.y.playlists()).length, 2); assert.equal(h.y.state().listsFailed, false);
+    assert.deepEqual([h.y.state().listsFailed, h.y.state().can.lists], ['silent', true]);
+    h.link.answers.lists = [{ id: 'PL1', name: '작업할 때' }]; assert.equal((await h.y.playlists()).length, 2); assert.equal(h.y.state().listsFailed, '');
   },
   async '확장이 붙으면 계정을 알아 오고, 끊기면 지운다'() {
     const h = make(), m = new Main(), hub = new Hub(m, h.y, CMDS); h.link.answers.account = { name: '하늘', handle: '@haneul', photo: 'https://yt3.ggpht.com/a', email: 'x@y' }; h.link.up(); await new Promise(setImmediate);

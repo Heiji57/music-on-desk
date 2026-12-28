@@ -6,7 +6,7 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { encode, decoder, endpoint } = require('../player/frame');
-const { YtLink } = require('../player/ytlink');
+const { YtLink, track } = require('../player/ytlink');
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (f, what) => { for (let i = 0; i < 200; i++) { if (f()) return; await wait(10); } throw new Error('기다려도 안 됨: ' + what); };
 
@@ -71,6 +71,12 @@ const tests = {
     x.c.answer = (m) => x.say({ t: 'reply', id: m.id, ok: false, error: 'shape: gridRenderer' });
     await assert.rejects(h.link.request('lists'), /^Error: !YouTube Music이 바뀌어 목록을 읽지 못해요$/);
   },
+  async '로그인하지 않았으면 그렇다고 알린다'() { const h = await make(); live.add(h.link); const x = await join(h.at); await until(() => h.link.status === 'ok', 'hello'); x.c.answer = (m) => x.say({ t: 'reply', id: m.id, ok: false, error: 'login' }); await assert.rejects(h.link.request('lists'), /^Error: !YouTube Music에 로그인하면 플레이리스트가 보여요$/); },
+  '재생할 수 없는 곡과 플레이리스트 안의 자리를 함께 받는다'() { const t = (x) => track({ id: 'a', title: 'b', ...x }); assert.deepEqual([t({ off: true, set: 'S1' }).off, t({ off: true, set: 'S1' }).set, 'off' in t({ off: 1 }), 'set' in t({ set: 5 })], [true, 'S1', false, false]); },
+  async '브라우저의 번호는 붙어 있는 동안만 안다'() {
+    const h = await make(); live.add(h.link); const x = await join(h.at, { t: 'relay', pid: 4242 }); await wait(20); assert.deepEqual(h.link.pids, []); x.say({ t: 'hello', protocol: 1, version: '1', can: CAN }); await until(() => h.link.status === 'ok', 'hello'); assert.deepEqual(h.link.pids, [4242]);
+    const y = await join(h.at, { t: 'relay', pid: 'x' }); y.say({ t: 'hello', protocol: 1, version: '1', can: CAN }); await wait(20); assert.deepEqual(h.link.pids, [4242]); x.c.destroy(); await until(() => !h.link.pids.length, '끊김');
+  },
   async '대답이 없거나 끊기면 알려 준다'() {
     const h = await make(); live.add(h.link); await assert.rejects(h.link.request('lists'), /!YouTube Music이 응답하지 않아요/);
     const x = await join(h.at); await until(() => h.link.status === 'ok', 'hello');
@@ -118,7 +124,7 @@ const tests = {
   async '중계는 받은 바이트를 양쪽으로 그대로 넘긴다'() {
     const h = await make(); live.add(h.link);
     const c = spawn(process.execPath, [path.join(__dirname, '../player/ythost.js'), 'chrome-extension://x/'], { env: { ...process.env, MOD_LINK: h.at } }); const got = []; c.stdout.on('data', decoder((m) => got.push(m), () => assert.fail()));
-    c.stdin.write(encode({ t: 'hello', protocol: 1, version: '1', can: CAN })); c.stdin.write(encode({ t: 'state', track: { ...T, title: '큰'.repeat(400) }, playing: true, positionMs: 0 })); await until(() => h.last('state'), '중계 상태');
+    c.stdin.write(encode({ t: 'hello', protocol: 1, version: '1', can: CAN })); c.stdin.write(encode({ t: 'state', track: { ...T, title: '큰'.repeat(400) }, playing: true, positionMs: 0 })); await until(() => h.last('state'), '중계 상태'); assert.deepEqual(h.link.pids, [process.pid], '어느 브라우저가 띄웠는지 알려 준다');
     h.link.send('pause'); await until(() => got.length === 1, '중계 명령'); assert.equal(got[0].cmd, 'pause');
     const out = new Promise((r) => c.on('exit', r)); c.stdin.end(); assert.equal(await out, 0); await until(() => h.link.status === 'none', '끊김');
   },

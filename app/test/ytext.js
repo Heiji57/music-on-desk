@@ -20,15 +20,16 @@ function pipe() { // 이어진 포트 한 쌍
 }
 // 흉내 낸 Chrome. app: 앱 쪽에서 본 네이티브 연결들. up: 앱이 켜져 있는지
 function browser() {
-  const b = { up: true, app: [], tries: 0, alarms: new Map(), onAlarm: event(), onConnect: event() };
+  const b = { shown: [], tabs: 0, up: true, app: [], tries: 0, alarms: new Map(), onAlarm: event(), onConnect: event() };
   b.chrome = { runtime: { id: 'x', lastError: undefined, getManifest: () => ({ version: '1.2.3' }), onConnect: b.onConnect,
     connectNative: (name) => { assert.equal(name, 'io.github.music_on_desk'); b.tries++; const [w, app] = pipe(); app.got = []; app.onMessage.addListener((m) => app.got.push(m)); if (b.up) b.app.push(app); else app.disconnect(); return w; } },
-    alarms: { create: (n, o) => b.alarms.set(n, o), clear: (n) => b.alarms.delete(n), onAlarm: b.onAlarm } };
+    alarms: { create: (n, o) => b.alarms.set(n, o), clear: (n) => b.alarms.delete(n), onAlarm: b.onAlarm },
+    tabs: { update: async (id, o) => { if (b.gone) throw new Error('No tab'); b.shown.push(['tab', id, o]); return { id, windowId: 70 + id }; } }, windows: { update: async (id, o) => { b.shown.push(['window', id, o]); } } };
   startWorker(b.chrome);
   // 탭 하나: 페이지 → content → worker
   b.tab = (opts) => {
     const w = page(opts), bus = new EventTarget(), win = Object.assign(w, { location: { origin: 'https://music.youtube.com' }, setInterval: () => 0, addEventListener: (n, f) => bus.addEventListener(n, f), postMessage: (data, origin) => { assert.equal(origin, 'https://music.youtube.com'); queueMicrotask(() => bus.dispatchEvent(Object.assign(new Event('message'), { data: structuredClone(data), source: win, origin }))); } });
-    const rt = { id: 'x', connect: () => { const [c, k] = pipe(); w.port = c; queueMicrotask(() => b.onConnect.fire(k)); return c; } };
+    const rt = { id: 'x', connect: () => { const [c, k] = pipe(); k.sender = { tab: { id: w.tabId = w.tabId || ++b.tabs } }; w.port = c; queueMicrotask(() => b.onConnect.fire(k)); return c; } };
     startContent(win, { runtime: rt }, 5); startPage(win, (x) => createAdapter(x, { settle: 1, kick: 1 }));
     w.poke = () => { for (const f of w.subs) f(); }; w.rt = rt; w.close = () => { rt.id = undefined; w.port.disconnect(); };
     return w;
@@ -63,6 +64,11 @@ const tests = {
     const ask = async (opts) => { const b = browser(); b.tab(opts); await wait(20); b.app[0].postMessage({ id: 1, cmd: 'account', args: {} }); await wait(20); return b.last('reply'); };
     assert.deepEqual((await ask()).data, { name: '하늘', handle: '@haneul', photo: 'https://yt3.ggpht.com/a' }); const out = await ask({ fetch: () => ({ actions: [] }) }); assert.deepEqual([out.ok, out.data], [true, null]);
   },
+  async '열려 있는 탭을 앞으로 가져온다'() {
+    const b = browser(), w = b.tab(); await wait(20); b.app[0].postMessage({ id: 1, cmd: 'show', args: {} }); await wait(20); assert.deepEqual([b.shown, b.last('reply'), w.log], [[['tab', 1, { active: true }], ['window', 71, { focused: true }]], { t: 'reply', id: 1, ok: true, data: null }, []]);
+    b.gone = true; b.app[0].postMessage({ id: 2, cmd: 'show', args: {} }); await wait(20); assert.deepEqual([b.last('reply').id, b.last('reply').ok], [2, false]);
+  },
+  async '플레이리스트를 틀 때 누른 자리를 넘긴다'() { const b = browser(), w = b.tab(); await wait(20); b.app[0].postMessage({ id: 1, cmd: 'playList', args: { listId: 'PL', trackId: 'v1', setId: 'S1' } }); await wait(20); assert.equal(w.log[0].watchEndpoint.playlistSetVideoId, 'S1'); },
   async '모르는 명령과 실패는 오류로 대답한다'() {
     const b = browser(); b.tab({ fetch: () => ({}) }); await wait(20); const app = b.app[0];
     app.postMessage({ id: 1, cmd: 'constructor', args: {} }); app.postMessage({ id: 2, cmd: 'lists', args: {} }); app.postMessage({ id: 3, cmd: 'subscribe', args: {} }); await wait(20);

@@ -1,6 +1,7 @@
 // Spotify와 YouTube Music 가운데 어느 쪽을 보여 주고 조종하는지 확인한다
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { Hub } = require('../player/hub');
 const { openYtm } = require('../player/ytopen');
 
@@ -8,7 +9,7 @@ const COMMANDS = ['toggle', 'next', 'playList', 'playlists', 'like', 'source', '
 function make(preferred, spotify = {}) {
   const calls = [];
   const main = Object.assign(new EventEmitter(), { demo: false, s: { status: 'ready', playing: false, track: null, user: { name: '하늘' }, ...spotify }, state() { return { ...this.s }; } });
-  const ytm = new (class extends EventEmitter { track = null; run = false; get present() { return !!this.track; } get playing() { return this.present && this.run; } state() { return { source: 'ytmusic', status: 'ready', track: this.track, playing: this.run }; } })();
+  const ytm = new (class extends EventEmitter { track = null; run = false; get present() { return !!this.track; } link = 'none'; async show() { if (this.stuck) throw new Error('x'); calls.push('show'); } get playing() { return this.present && this.run; } state() { return { source: 'ytmusic', status: 'ready', track: this.track, playing: this.run }; } })();
   for (const c of [...COMMANDS, 'pause']) { main[c] = () => { calls.push('main.' + c); }; ytm[c] = () => { calls.push('ytm.' + c); }; }
   ytm.toggle = () => { if (!ytm.present) throw new Error('!YouTube Music 앱에서 곡을 틀어 주세요'); calls.push('ytm.toggle'); };
   const hub = new Hub(main, ytm, COMMANDS, { preferred, open: () => calls.push('open') });
@@ -56,6 +57,15 @@ const tests = {
   '가짜 플레이어는 곡이 없는 것으로 친다'() { const h = make('ytmusic', { track: T, playing: true }); h.main.demo = true; h.sp({}); assert.equal(h.hub.state().status, 'ytoff'); },
   '꺼진 YouTube Music에 재생을 누르면 이유를 알려 준다'() { const h = make('ytmusic'); assert.throws(() => h.hub.toggle(), /^Error: !YouTube Music 앱에서 곡을 틀어 주세요$/); },
   'YouTube Music 열기 명령'() { const h = make('ytmusic'); h.hub.openYtm(); assert.deepEqual(h.calls, ['open']); },
+  'Spotify Client ID가 없어도 늘 바꿀 수 있고, 처음에는 YouTube Music을 보여 준다'() {
+    const h = make('spotify', { status: 'off' }); h.sp({}); assert.deepEqual([h.src(), h.hub.state().status, h.hub.state().sources], ['ytmusic', 'ytoff', ['spotify', 'ytmusic']]);
+    h.hub.source('spotify'); h.sp({}); assert.deepEqual([h.src(), h.hub.state().status, h.hub.state().sources.length], ['spotify', 'off', 2]); h.hub.source('ytmusic'); assert.equal(h.src(), 'ytmusic');
+    h.hub.source('spotify'); h.yt(T, true); assert.equal(h.src(), 'ytmusic'); h.yt(null); assert.equal(h.src(), 'ytmusic');
+  },
+  async '탭은 열려 있고 곡이 없으면 꺼졌다고 하지 않고, 누르면 그 탭을 보여 준다'() {
+    const h = make('ytmusic'); h.ytm.link = 'ok'; h.yt(null); assert.equal(h.hub.state().status, 'ytidle'); await h.hub.openYtm(); assert.deepEqual(h.calls, ['show']);
+    h.calls.length = 0; h.ytm.stuck = true; await h.hub.openYtm(); assert.deepEqual(h.calls, ['open'], '보여 주지 못하면 새로 연다'); h.ytm.link = 'none'; h.yt(null); assert.equal(h.hub.state().status, 'ytoff');
+  },
   // ---- 열기 ----
   async '리눅스: 설치한 YouTube Music 앱이 있으면 그것을 연다'() {
     const ran = []; await openYtm({ platform: 'linux', data: '/home/a/.local/share', list: async () => ['firefox.desktop', 'chrome-cinhimbnkkaeohfgghhklpknlkffjgod-Default.desktop'], run: async (...a) => { ran.push(a); }, openExternal: async (u) => { ran.push([u]); } });
@@ -66,7 +76,16 @@ const tests = {
     await openYtm(d); assert.deepEqual(ran, [['google-chrome', ['https://music.youtube.com/']]]);
     ran.length = 0; await openYtm({ ...d, run: async () => { throw new Error('ENOENT'); } }); assert.deepEqual(ran, [['https://music.youtube.com/']]);
   },
-  async 'Windows: 기본 브라우저로 연다'() { const ran = []; await openYtm({ platform: 'win32', run: async () => ran.push('x'), openExternal: async (u) => { ran.push(u); } }); assert.deepEqual(ran, ['https://music.youtube.com/']); }
+  async 'Windows: 설치한 YouTube Music 앱의 바로가기가 있으면 그것을 연다'() {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mod-lnk-')), sub = path.join(dir, 'Chrome Apps'), lnk = (id) => Buffer.concat([Buffer.from([0x4c, 0, 0]), Buffer.from(' --profile-directory=Default --app-id=' + id, 'utf16le')]);
+    try {
+      fs.mkdirSync(sub); fs.writeFileSync(path.join(sub, '가 다른 앱.lnk'), lnk('agimnkijcaahngcdmfeangaknmldooml')); fs.writeFileSync(path.join(sub, '이름을 바꾼 앱.lnk'), lnk('cinhimbnkkaeohfgghhklpknlkffjgod')); fs.writeFileSync(path.join(dir, 'cinhi.txt'), lnk('cinhimbnkkaeohfgghhklpknlkffjgod'));
+      const ran = [], d = { platform: 'win32', menus: [path.join(dir, '없는 폴더'), dir], openPath: async (p) => { ran.push(path.basename(p)); return ''; }, openExternal: async (u) => { ran.push(u); } };
+      await openYtm(d); assert.deepEqual(ran, ['이름을 바꾼 앱.lnk']);
+      ran.length = 0; await openYtm({ ...d, openPath: async () => '열 수 없음' }); assert.deepEqual(ran, ['https://music.youtube.com/'], '바로가기가 깨졌으면 브라우저로');
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  },
+  async 'Windows: 설치한 앱이 없으면 기본 브라우저로 연다'() { const ran = []; await openYtm({ platform: 'win32', menus: [], run: async () => ran.push('x'), openExternal: async (u) => { ran.push(u); } }); assert.deepEqual(ran, ['https://music.youtube.com/']); }
 };
 (async () => {
   let bad = 0;

@@ -329,7 +329,8 @@
 .row .sub { font-size: var(--fs-sm); }
 .row .end { display: flex; align-items: center; gap: 2px; flex: none; color: var(--text-3); font-size: var(--fs-xs); }
 .row .hover-only { visibility: hidden; } .row:hover .hover-only, .row.is-hover .hover-only { visibility: visible; }
-.row.is-disabled { cursor: default; } .row.is-disabled .meta { opacity: .55; } .row.is-disabled:hover { background: transparent; }
+.row.is-disabled { cursor: default; } .row.is-disabled .meta { opacity: .55; } .row.is-disabled:hover { background: transparent; } .row.is-disabled .cover { opacity: .45; filter: grayscale(1); }
+.row.is-played .meta, .row.is-played .cover { opacity: .55; } .row.is-played:hover .meta, .row.is-played:hover .cover { opacity: 1; }
 .sec-label { margin: 10px 8px 4px; font-size: var(--fs-xs); font-weight: var(--fw-semibold); color: var(--text-3); letter-spacing: .02em; }
 .skin-mono .sec-label { text-transform: uppercase; letter-spacing: .08em; font-size: var(--fs-2xs); }
 .now-strip { display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 10px 0 12px; border-top: 1px solid var(--line); flex: none; }
@@ -524,6 +525,8 @@
 .bar-pan .mini-wheel.no-chips { height: calc(var(--h) - 38px); }
 .bar-pan .mini-wheel.has-chips { height: calc(var(--h) - 66px); padding: 6px; }
 .qrow { cursor: default; }
+.mini-row.is-played .in, .mini-row.is-played .cover { opacity: .55; } .mini-row.is-played:hover .in, .mini-row.is-played:hover .cover { opacity: 1; }
+.mini-row.is-disabled { cursor: default; } .mini-row.is-disabled:hover { background: transparent; } .mini-row.is-disabled .in, .mini-row.is-disabled .cover { opacity: .35; } .mini-row.is-disabled .cover { filter: grayscale(1); }
 .mini-pan-head { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-bottom: 1px solid var(--line); }
 .mini-row { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; padding: 0 10px; border: 0; border-radius: 8px;
   background: transparent; color: var(--text-2); text-align: left; cursor: pointer; font-family: inherit; transition: background var(--dur-fast), color var(--dur-fast); }

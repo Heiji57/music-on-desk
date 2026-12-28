@@ -127,7 +127,7 @@ class YtMpris extends EventEmitter {
   async pick() {
     let first = null;
     for (const [name, p] of [...this.players]) {
-      if (!p.child) continue;
+      if (!p.child || this.hide?.(name)) continue; // 확장이 이미 알려 주는 브라우저
       let s = null;
       try { s = toSession(parse(await this.run(['call', '--session', '--dest', name, '--object-path', PATH, '--method', `${BUS}.Properties.GetAll`, PLAYER]))[0], name, p.byUrl); } catch { continue; }
       if (s?.status === 'Playing') return s;
