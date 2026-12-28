@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "music on desk",
+  "version": "1.0.0",
+  "description": "YouTube Music의 다음 곡과 플레이리스트를 music on desk에서 보고 틉니다.",
+  "minimum_chrome_version": "111",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuW9JpLqP/zElEIiGro4L+hWo9T1hPtBbEphYpp2Soe6laULlYlY9wa+L+7kLyZOWSTTvXwNHc9VgwcMFNYMvbhYaj8Viy+SFWy2CG45y6CfMWJbYuADBAmnDm5H0B7JP/+EP4ObxYE6VqcJmW06TG1whk3ED9Uo/agzrjVBZFvSPBU7gXNhK5jgkVueo8vh3ncfotciFk2q9lrEInAvJaDvm9PVG4cxVC3Ccbu2QbVz5rpaxWCnLt5MEzuX8tc+FCu9GFV6DY+QolNs/aPyOqLOvONytqRU7th2o7wBFT4pFFJgBEX/NHe9CcGy9LTxMJaGIrg8lpXduhsUt/xmWaQIDAQAB",
+  "icons": {
+    "128": "icon128.png"
+  },
+  "permissions": [
+    "nativeMessaging",
+    "alarms"
+  ],
+  "background": {
+    "service_worker": "worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://music.youtube.com/*"
+      ],
+      "js": [
+        "adapter.js",
+        "page.js"
+      ],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://music.youtube.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

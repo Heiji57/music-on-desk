@@ -1,6 +1,6 @@
 // YouTube Music 페이지의 내부를 아는 유일한 파일. YouTube Music이 바뀌어 목록이나 재생이 안 되면 여기만 고친다.
 // 공식으로 약속된 이름이 아니므로 하나가 없어져도 나머지는 되도록 따로따로 찾는다. 2026-12-28에 실제 페이지로 확인했다
-function createAdapter(win, { kick = 700, settle = 100 } = {}) {
+function musicOnDeskAdapter(win, { kick = 700, settle = 100 } = {}) {
   const $ = (s) => win.document.querySelector(s);
   const app = () => $('ytmusic-app'), player = () => $('#movie_player'), queueEl = () => $('#queue');
   const store = () => queueEl()?.queue?.store?.store;
@@ -99,8 +99,11 @@ function createAdapter(win, { kick = 700, settle = 100 } = {}) {
     for (const e of events) v?.addEventListener(e, hit);
     return () => { win.clearTimeout(t); if (typeof off === 'function') off(); p?.removeEventListener?.('onStateChange', hit); for (const e of events) v?.removeEventListener(e, hit); };
   }
-  return { can, state, queue, lists, listTracks, playQueue, playList, subscribe,
+  // 지켜보는 대상. 새로 만들어졌는지 알아볼 때 쓴다
+  const targets = () => [player(), queueEl(), $('video')];
+  return { can, targets, state, queue, lists, listTracks, playQueue, playList, subscribe,
     play: () => player().playVideo(), pause: () => player().pauseVideo(), seek: (to) => player().seekTo(to / 1000, true),
     next: () => $('.next-button.ytmusic-player-bar').click(), prev: () => $('.previous-button.ytmusic-player-bar').click() };
 }
-if (typeof module !== 'undefined') module.exports = { createAdapter };
+// 페이지에 module이라는 이름이 있어도 헷갈리지 않게 window로 가린다 (Node 시험에는 window가 없다)
+if (typeof window === 'undefined') module.exports = { createAdapter: musicOnDeskAdapter };
