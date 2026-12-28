@@ -15,16 +15,17 @@ const ROOT = process.env.SystemRoot || 'C:\\Windows';
 const NET = ['Framework64', 'Framework'].map((d) => path.join(ROOT, 'Microsoft.NET', d, 'v4.0.30319')).find((d) => fs.existsSync(path.join(d, 'csc.exe')));
 const SOURCE = path.join(__dirname, 'smtc.cs');
 
-// 도우미를 만든다. 소스가 그대로면 만들어 둔 것을 다시 쓴다
-function build(dir) {
+const meta = (n) => path.join(ROOT, 'System32', 'WinMetadata', `Windows.${n}.winmd`);
+const smtcRefs = () => [...['Media', 'Foundation', 'Storage'].map(meta), ...['System.Runtime.dll', 'System.Runtime.InteropServices.WindowsRuntime.dll'].map((n) => path.join(NET, n))];
+// 도우미를 만든다. 소스가 그대로면 만들어 둔 것을 다시 쓴다. 확장의 중계(ythost.cs)도 이것으로 만든다
+function build(dir, { source = SOURCE, name = 'smtc', refs } = {}) {
   return new Promise((ok, no) => {
     if (!NET) return no(new Error('.NET Framework의 csc.exe를 찾지 못했어요'));
-    const exe = path.join(dir, `smtc-${crypto.createHash('sha256').update(fs.readFileSync(SOURCE)).digest('hex').slice(0, 12)}.exe`);
+    const exe = path.join(dir, `${name}-${crypto.createHash('sha256').update(fs.readFileSync(source)).digest('hex').slice(0, 12)}.exe`);
     if (fs.existsSync(exe)) return ok(exe);
-    for (const f of fs.readdirSync(dir)) if (/^smtc-[0-9a-f]{12}\.exe$/.test(f)) fs.rmSync(path.join(dir, f), { force: true }); // 옛 버전
-    const meta = path.join(ROOT, 'System32', 'WinMetadata'), refs = [...['Media', 'Foundation', 'Storage'].map((n) => path.join(meta, `Windows.${n}.winmd`)), ...['System.Runtime.dll', 'System.Runtime.InteropServices.WindowsRuntime.dll'].map((n) => path.join(NET, n))];
+    for (const f of fs.readdirSync(dir)) if (new RegExp(`^${name}-[0-9a-f]{12}\\.exe$`).test(f)) try { fs.rmSync(path.join(dir, f), { force: true }); } catch { /* 옛 버전이 아직 돌고 있다. 다음에 지운다 */ }
     // winexe: 까만 창이 뜨지 않는다
-    execFile(path.join(NET, 'csc.exe'), ['/nologo', '/optimize+', '/target:winexe', '/platform:anycpu', `/out:${exe}`, ...refs.map((r) => `/r:${r}`), SOURCE], { windowsHide: true, timeout: 60000 },
+    execFile(path.join(NET, 'csc.exe'), ['/nologo', '/optimize+', '/target:winexe', '/platform:anycpu', `/out:${exe}`, ...(refs || smtcRefs()).map((r) => `/r:${r}`), source], { windowsHide: true, timeout: 60000 },
       (e, out) => (e ? no(new Error('도우미를 만들지 못했어요: ' + String(out || e.message).trim().split('\n')[0])) : ok(exe)));
   });
 }

@@ -163,5 +163,17 @@ const sess = (x) => ({ app: 'Chrome._crx_cinhimbnkkghhklpknlkffjgod', status: 'P
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   }
   console.log('PASS  YouTube Music 리모컨 · Spotify와 묶기' + (process.platform === 'win32' ? ' · Windows 도우미' : ''));
+  if (process.platform === 'win32') { // 확장의 중계(ythost.cs)를 만들어 실제 파이프로 주고받는다. 앱을 끄고 시험해야 한다
+    const { YtLink } = require('../player/ytlink'), { encode, decoder } = require('../player/frame');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mod-ythost-')), link = new YtLink({ art: async () => null });
+    try {
+      const exe = await build(dir, { source: path.join(__dirname, '../player/ythost.cs'), name: 'ythost', refs: [] }), go = () => spawn(exe, ['chrome-extension://x/'], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+      assert.equal(await new Promise((r) => go().on('exit', r)), 1, '앱이 꺼져 있으면 1로 끝난다');
+      await link.start(); const c = go(), got = [], code = new Promise((r) => c.on('exit', r)); c.stdout.on('data', decoder((m) => got.push(m), () => assert.fail()));
+      c.stdin.write(encode({ t: 'hello', protocol: 1, version: '1', can: {} })); for (let i = 0; i < 100 && link.status !== 'ok'; i++) await wait(50); assert.equal(link.status, 'ok');
+      link.send('pause'); for (let i = 0; i < 100 && !got.length; i++) await wait(50); assert.equal(got[0]?.cmd, 'pause');
+      c.stdin.end(); assert.equal(await Promise.race([code, wait(5000).then(() => 'timeout')]), 0);
+    } finally { link.stop(); fs.rmSync(dir, { recursive: true, force: true }); }
+  }
   process.exit(0);
 })().catch((e) => { console.error('FAIL ', e); process.exit(1); });
