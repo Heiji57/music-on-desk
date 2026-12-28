@@ -10,7 +10,7 @@ music on desk - Fedora용(.rpm), 시험 중
 2. 앱 설정에 나오는 Client ID를 /etc/music-on-desk/config.json에 넣습니다.
    sudo nano /etc/music-on-desk/config.json
    { "spotifyClientId": "여기에 Client ID" }
-   Client secret은 넣지 마세요. 비워 두면 가짜 곡으로 화면만 볼 수 있습니다.
+   Client secret은 넣지 마세요. 비워 두면 YouTube Music 리모컨으로만 쓸 수 있습니다.
    이 파일은 업데이트해도 그대로 남습니다.
 3. 앱 목록에서 music on desk를 누르거나 터미널에서 music-on-desk 를 실행하고 로그인을 누릅니다.
 
@@ -20,8 +20,9 @@ music on desk - Fedora용(.rpm), 시험 중
 [YouTube Music] Google Chrome용 확장이 함께 설치됩니다. 설치한 뒤 Chrome을 완전히 닫았다가
    다시 열고 music.youtube.com에서 곡을 틀면, 다음 곡과 내 플레이리스트를 보고 눌러서 틀 수 있습니다.
    연결되었는지는 앱 설정 아래쪽의 "Chrome 확장"에서 볼 수 있습니다.
-[확장 없이 쓸 때] Firefox는 music.youtube.com 탭에서 곡을 틀면 그 곡을 보여 주고
-   재생·멈춤·이전·다음을 조종합니다. Chrome은 아래처럼 띄운 전용 창에서 됩니다.
+[확장 없이 쓸 때] Firefox나 Chrome의 music.youtube.com 탭, Chrome에 설치한 YouTube Music 앱에서
+   곡을 틀면 그 곡을 보여 주고 재생·멈춤·이전·다음을 조종합니다.
+   Flatpak으로 설치한 브라우저도 됩니다.
+   Chrome에서 나는 다른 사이트 소리도 YouTube Music으로 보입니다. 싫으면 앱 설정 맨 아래의
+   "Chrome 탭·앱도 연결"을 끄고 아래처럼 띄운 전용 창에서 들으세요. (Flatpak 브라우저용 명령은 README에)
    google-chrome --user-data-dir="$HOME/.config/youtube-music" --app=https://music.youtube.com
-   평소 쓰는 Chrome의 탭은 앱 설정 맨 아래의 "Chrome 탭도 연결"을 켜야 연결됩니다.
-   (켜면 Chrome에서 나는 다른 사이트 소리도 YouTube Music으로 보입니다. 자세한 내용은 README)

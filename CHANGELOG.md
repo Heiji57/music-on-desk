@@ -14,6 +14,24 @@
 - 작은 바의 펼치기·닫기 버튼을 오른쪽 위에 나란히 두고, YouTube Music 아이콘을 실제 로고로 바꿨습니다.
 - Windows에서는 아직 켜 보지 못해 확장 연결은 **시험 중**입니다.
 
+## [0.3.11](https://github.com/vikira12/music-on-desk/releases/tag/v0.3.11)
+
+2026-12-25 · [vikira12](https://github.com/vikira12)
+
+- Linux: Flatpak으로 설치한 Chrome 계열 브라우저(Chrome, Chromium, Brave, Edge, Vivaldi, Opera)도 연결됩니다. 탭과 거기에 설치한 YouTube Music 앱(PWA) 모두 되고 앨범 커버도 나옵니다. 지금까지는 곡을 틀어도 "재생 중인 곡 없음"으로 남아 있었습니다. Flatpak 앱은 중계 프로그램을 거쳐 재생 정보를 알리는데, 그 뒤의 브라우저를 알아보지 못했기 때문입니다.
+- 설정에서 **Chrome 탭·앱도 연결**을 끄고 쓰는 전용 창도 Flatpak 브라우저로 띄울 수 있습니다. 명령은 [README](README.md#linux)에 있습니다. Opera는 전용 창을 지원하지 않아 안 됩니다.
+- Fedora 45에서 실제 Flatpak 브라우저 여섯 가지와 Flatpak Firefox로 확인했습니다(주소만 `music.youtube.com`인 흉내 낸 페이지). PWA는 Flatpak Chrome으로 확인했습니다. rpm으로 설치한 Chrome과 Chromium도 전과 똑같이 연결됩니다.
+
+## [0.3.10](https://github.com/vikira12/music-on-desk/releases/tag/v0.3.10)
+
+2026-12-24 · [Heiji57](https://github.com/Heiji57) · [PR #11](https://github.com/vikira12/music-on-desk/pull/11)
+
+- Linux: 평소 쓰는 Chrome 계열 브라우저의 탭과 설치한 YouTube Music 앱(PWA)을 처음부터 연결합니다. 0.3.9에서는 설정을 켜야 했습니다. 설정 이름은 **Chrome 탭·앱도 연결**로 바뀌었고 기본이 켜짐입니다. 그 브라우저에서 나는 다른 사이트의 소리도 YouTube Music으로 보이므로, 싫으면 끄고 전용 창을 쓰면 됩니다. 0.3.9에서 저장된 값은 이어받지 않고 켜진 채로 시작합니다.
+- Spotify Client ID를 넣지 않았을 때 가짜 곡과 가짜 계정을 보여 주지 않습니다. "YouTube Music에서 곡을 틀어 주세요"라는 안내가 보이고, 설정의 계정 칸에는 "Spotify 연결 안 함"이라고 나옵니다. YouTube Music만 쓰는데 Spotify에 고정된 것처럼 보이던 문제를 고친 것입니다. 가짜 곡 화면은 `GYEOTNUN_DEMO=1`로 켰을 때만 나옵니다.
+- YouTube Music을 듣는 중에는 큰 카드에 Spotify 플레이리스트·검색 버튼을 두지 않습니다. 곡 정보 옆의 표시를 눌러 Spotify로 바꾸면 다시 보입니다.
+- 설정의 투명도 바가 숫자와 같은 자리에 옵니다(50%면 가운데). 40%보다 낮출 수 없는 것은 그대로입니다.
+- Client ID가 없는 화면을 확인하는 화면 테스트(`app/test/nospotify.js`)를 추가했습니다.
+
 ## [0.3.9](https://github.com/vikira12/music-on-desk/releases/tag/v0.3.9)
 
 2026-12-24 · [vikira12](https://github.com/vikira12)

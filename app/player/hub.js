@@ -1,4 +1,4 @@
-// Spotify(연결 전에는 가짜 플레이어)와 YouTube Music을 한 플레이어처럼 묶는다. 방금 재생을 시작한 쪽을 화면에 보여 주고 조종한다.
+// Spotify(Client ID가 없으면 빈 플레이어)와 YouTube Music을 한 플레이어처럼 묶는다. 방금 재생을 시작한 쪽을 화면에 보여 주고 조종한다.
 // 둘 다 쉬면 설정에서 고른 기본 앱을 보여 준다.
 // 플레이리스트와 다음 곡은 Chrome 확장이 있으면 보이는 쪽 것을 쓴다. 검색·담기 같은 나머지 명령은 늘 Spotify로 간다
 const { EventEmitter } = require('node:events');
@@ -7,7 +7,7 @@ const PLAYBACK = ['toggle', 'next', 'prev', 'seek'], SPOTIFY_ONLY = ['shuffle', 
 const ofYtm = (id) => typeof id === 'string' && id.startsWith('ytm:'); // YouTube Music의 목록 id
 
 class Hub extends EventEmitter {
-  // main: SpotifyPlayer 또는 MockPlayer, ytm: YtMusicPlayer, commands: 화면에서 부를 수 있는 메서드 이름
+  // main: SpotifyPlayer, NoSpotify 또는 MockPlayer, ytm: YtMusicPlayer, commands: 화면에서 부를 수 있는 메서드 이름
   // opts: preferred(기본 앱: 'spotify' 또는 'ytmusic'), open(YouTube Music을 여는 함수)
   constructor(main, ytm, commands, opts = {}) {
     super();
@@ -60,7 +60,9 @@ class Hub extends EventEmitter {
     this.emit('state', this.state(m));
   }
   state(m = this.main.state()) {
-    const both = { listsFrom: this.listsFrom, sources: ['spotify', 'ytmusic'], ytmOn: this.ytm.present, link: this.ytm.link || 'none' };
+    // Client ID가 없어 쓸 수 없는 Spotify로는 바꾸는 버튼을 두지 않는다
+    const sources = m.status === 'off' ? (this.ytm.present ? ['ytmusic'] : []) : ['spotify', 'ytmusic'];
+    const both = { listsFrom: this.listsFrom, sources, ytmOn: this.ytm.present, link: this.ytm.link || 'none', account: this.ytm.account || null };
     if (this.cur !== 'ytm') return { ...m, source: 'spotify', ...both };
     return { ...this.ytm.state(), ...(this.ytm.present ? {} : { status: 'ytoff', track: null, playing: false }), user: m.user, spotify: { status: m.status, demo: !!m.demo }, ...both };
   }

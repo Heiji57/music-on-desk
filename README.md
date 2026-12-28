@@ -52,7 +52,7 @@ Spotify **Premium** 계정과 Spotify 앱이 필요합니다.
 }
 ```
 
-Client secret은 쓰지 않습니다. 어디에도 넣지 마세요. Client ID가 비어 있으면 가짜 곡으로 화면만 볼 수 있습니다.
+Client secret은 쓰지 않습니다. 어디에도 넣지 마세요. Client ID가 비어 있으면 Spotify 없이 YouTube Music 리모컨으로만 쓸 수 있습니다.
 
 ### 2-A. Windows
 
@@ -125,11 +125,11 @@ YouTube Music에서 곡을 틀면 music on desk가 그 곡을 보여 주고 조�
 - **갑자기 목록이 안 보이면:** YouTube Music에는 이런 목록을 주는 공식 방법이 없어 페이지 내부의 데이터를 씁니다. YouTube Music이 내부를 바꾸면 `YouTube Music이 바뀌어 목록을 읽지 못해요`가 나올 수 있습니다. 고칠 곳은 내부 이름을 아는 유일한 파일인 `extension/adapter.js`입니다.
 - 플레이리스트에는 YouTube Music이 보내 준 곡만 보입니다. 재생할 수 없게 된 곡은 빠져서, YouTube Music에 적힌 곡 수보다 적을 수 있습니다.
 
-> **시험 중:** 확장은 Linux의 Chrome에서 시험했습니다. Windows에서는 아직 켜 보지 못했습니다. 써 보고 되는지, 안 되는지 [이슈](https://github.com/vikira12/music-on-desk/issues)로 알려 주시면 고치겠습니다.
+> **시험 중:** Fedora의 Chrome과 실제 YouTube Music에서 확장을 거쳐 재생되는 것을 확인했습니다. Windows에서는 아직 켜 보지 못했습니다. 써 보고 되는지, 안 되는지 [이슈](https://github.com/vikira12/music-on-desk/issues)로 알려 주시면 고치겠습니다.
 
 ### 기본 앱과 전환
 
-- 곡 정보 옆의 Spotify·YouTube Music **아이콘을 누르면** 다른 쪽으로 바뀝니다. 다른 쪽이 꺼져 있어도 바뀌고, 그때는 **YouTube Music 열기** 버튼이 나옵니다.
+- 곡 정보 옆의 Spotify·YouTube Music **아이콘을 누르면** 다른 쪽으로 바뀝니다. 다른 쪽이 꺼져 있어도 바뀌고, 그때는 **YouTube Music 열기** 버튼이 나옵니다. Client ID를 넣지 않았으면 Spotify를 쓸 수 없으므로 바꾸는 버튼이 없습니다.
 - 앱을 켰을 때 어느 쪽을 보여 줄지는 설정의 **기본 앱**에서 고릅니다. 처음 값은 Spotify입니다.
 - 어느 쪽에서든 재생을 시작하면 그쪽을 보여 줍니다.
 
@@ -152,18 +152,28 @@ YouTube Music을 **앱으로 설치**해 두고 거기서 곡을 틉니다.
 | 듣는 곳 | 연결 |
 |---|---|
 | **Firefox** 탭 | 됩니다. `music.youtube.com`에서 곡을 틀면 됩니다. (사생활 보호 창은 안 됨) |
-| **Chrome 계열** 전용 창 | 아래 명령으로 띄우면 됩니다. |
-| Chrome 계열의 탭, 평소 프로필에 설치한 YouTube Music 앱 | 기본으로는 **안 됩니다.** 설정에서 켜면 됩니다. (아래) |
+| **Chrome 계열**의 탭, 설치한 YouTube Music 앱(PWA) | 됩니다. 다른 사이트의 소리도 함께 잡힙니다. (아래) |
+| **Chrome 계열** 전용 창 | 아래 명령으로 띄우면 됩니다. YouTube Music만 잡힙니다. |
 
-Chrome은 브라우저 전체를 한 덩어리로 알려 주고 어느 사이트인지는 알려 주지 않습니다. 다른 사이트의 소리를 YouTube Music으로 잘못 보여 주지 않도록, 프로필을 따로 두고 YouTube Music만 띄운 창일 때만 연결합니다. 처음 한 번은 그 창에서 YouTube Music에 로그인해야 합니다.
+Flatpak으로 설치한 브라우저도 똑같이 연결됩니다.
+
+Chrome 계열 브라우저(Chrome, Chromium, Brave, Edge, Vivaldi, Opera)는 브라우저 전체를 한 덩어리로 알려 주고 어느 사이트나 앱인지는 알려 주지 않습니다. 그래서 그 브라우저에서 나는 **다른 사이트의 소리도 YouTube Music으로 보이고**, 거기서 재생을 시작하면 화면이 그쪽으로 넘어갑니다.
+
+YouTube Music만 연결하고 싶으면 설정 맨 아래의 **Chrome 탭·앱도 연결**을 끄고, 아래처럼 프로필을 따로 둔 전용 창에서 들으세요. 처음 한 번은 그 창에서 YouTube Music에 로그인해야 합니다. Opera는 이런 전용 창을 지원하지 않습니다.
 
 ```bash
 google-chrome --user-data-dir="$HOME/.config/youtube-music" --app=https://music.youtube.com
 ```
 
-그 창에서 연 링크처럼 같은 프로필로 다른 사이트를 재생하면 그것도 YouTube Music으로 보입니다.
+Flatpak으로 설치한 Chrome은 이 명령을 씁니다.
 
-전용 창을 따로 띄우기 번거로우면 설정 맨 아래의 **Chrome 탭도 연결**을 켭니다. 평소 쓰는 Chrome 계열 브라우저(Chrome, Chromium, Brave, Edge, Vivaldi, Opera)의 탭과 거기에 설치한 YouTube Music 앱이 연결됩니다. 대신 그 브라우저에서 나는 **다른 사이트의 소리도 YouTube Music으로 보이고**, 거기서 재생을 시작하면 화면이 그쪽으로 넘어갑니다. 그래서 기본은 꺼 두었습니다.
+```bash
+flatpak run --command=sh com.google.Chrome -c 'chrome --user-data-dir="$XDG_CONFIG_HOME/youtube-music" --app=https://music.youtube.com & wait'
+```
+
+다른 브라우저는 `com.google.Chrome`과 `chrome`을 그 브라우저의 앱 id와 명령으로 바꾸세요. Brave는 `com.brave.Browser`와 `brave`, Edge는 `com.microsoft.Edge`와 `edge`, Vivaldi는 `com.vivaldi.Vivaldi`와 `vivaldi`입니다. 명령 끝의 `& wait`을 빼면 평소 쓰는 창과 시스템에 알리는 이름이 같아져서, 둘 중 먼저 소리를 낸 쪽만 연결됩니다.
+
+전용 창에서 연 링크처럼 같은 프로필로 다른 사이트를 재생하면 그것도 YouTube Music으로 보입니다.
 
 ### 되는 것과 안 되는 것
 
@@ -176,7 +186,7 @@ google-chrome --user-data-dir="$HOME/.config/youtube-music" --app=https://music.
 - YouTube Music에는 다른 앱이 재생을 조종하는 공식 방법이 없습니다. 그래서 확장이 없으면 앱이나 브라우저가 운영체제에 알려 주는 재생 정보(Windows의 미디어 제어, Linux의 MPRIS)를 받아 씁니다. 안 되는 것들은 YouTube Music 창에서 하면 됩니다.
 - Spotify와 YouTube Music 가운데 **방금 재생을 시작한 쪽**을 보여 줍니다. 이 앱에서 Spotify 곡을 틀면 YouTube Music은 멈춥니다.
 - Windows에서는 처음 켤 때 Windows에 들어 있는 C# 컴파일러로 작은 도우미 프로그램(`app/player/smtc.cs`, 확장용 `ythost.cs`)을 한 번 만들어 씁니다. 메모리는 30MB쯤 씁니다.
-- Spotify Client ID 없이 YouTube Music만 써도 됩니다. YouTube Music을 틀지 않는 동안에는 가짜 곡이 보이고, 기본 앱을 YouTube Music으로 바꾸면 대신 **YouTube Music 열기**가 보입니다.
+- Spotify Client ID 없이 YouTube Music만 써도 됩니다. YouTube Music을 틀지 않는 동안에는 곡을 틀어 달라는 안내가 보이고, 기본 앱을 YouTube Music으로 바꾸면 대신 **YouTube Music 열기**가 보입니다.
 
 ## 다른 기기, 다른 계정
 
@@ -201,14 +211,14 @@ npm test         # 자동 점검 (가짜 데이터와 흉내 서버만 사용)
 
 rpm에 Chrome 확장을 넣으려면 확장에 서명하는 개인 키가 필요합니다. `~/.config/music-on-desk-release/extension.pem`에 두거나 `EXT_KEY=/키/위치 ./release.sh`로 알려 줍니다. 키가 없으면 확장이 자동으로 설치되지 않는 rpm을 만듭니다. **키는 저장소에 올리지 마세요.** 다른 키로 서명하면 확장 ID가 달라지므로, 배포하는 사람끼리 같은 키를 안전하게 나눠 가져야 합니다. 확장 버전은 앱 버전을 따라가므로, 확장을 고쳤으면 앱 버전도 올려야 Chrome이 새 확장으로 바꿉니다.
 
-WSL에서는 `app/run.sh`를 쓰면 Windows 쪽으로 복사해 실행합니다(`./run.sh`, `./run.sh install`, `./run.sh test`).
+Windows의 Git Bash나 WSL에서는 `app/run.sh`를 쓰면 Windows 쪽으로 복사해 실행합니다(`./run.sh`, `./run.sh install`, `./run.sh test`).
 
 | 위치 | 내용 |
 |---|---|
 | `design/` | 화면 디자인 원본 |
 | `app/main.js` | 창, 트레이, 단축키, 알림 |
 | `app/desktop.js` | Windows·Linux별 아이콘과 자동 시작 |
-| `app/player/` | Spotify 연결(`spotify.js`), YouTube Music 리모컨(`ytmusic.js`, Windows는 `smtc.js`·`smtc.cs`, Linux는 `ytmpris.js`, Chrome 확장과의 연결은 `ytbridge.js`·`ytlink.js`·`ythost.js`·`ythost.cs`), 둘을 묶는 `hub.js`, 가짜 플레이어(`mock.js`) |
+| `app/player/` | Spotify 연결(`spotify.js`), YouTube Music 리모컨(`ytmusic.js`, Windows는 `smtc.js`·`smtc.cs`, Linux는 `ytmpris.js`, Chrome 확장과의 연결은 `ytbridge.js`·`ytlink.js`·`ythost.js`·`ythost.cs`), 둘을 묶는 `hub.js`, Client ID가 없을 때의 빈 플레이어(`none.js`), 자동 점검용 가짜 플레이어(`mock.js`, `GYEOTNUN_DEMO=1`로 켜면 볼 수 있음) |
 | `app/renderer/` | 화면 |
 | `extension/` | Chrome 확장. YouTube Music의 내부 이름은 `adapter.js`에만 있습니다 |
 | `release/` | 배포 파일에 넣는 안내문과 실행 스크립트, rpm 설계도(`music-on-desk.spec`), 확장 서명(`crx.js`) |
@@ -219,6 +229,7 @@ WSL에서는 `app/run.sh`를 쓰면 Windows 쪽으로 복사해 실행합니다(
 |---|---|
 | [vikira12](https://github.com/vikira12) | 앱 기획과 개발, 화면 디자인, Spotify 연결, 멜론 가져오기, 구독 알림, YouTube Music 리모컨(Windows), 음량 단축키, Windows·Linux 지원과 배포 |
 | [yunho09](https://github.com/yunho09) | Linux(GNOME) 창 동작 개선, 곡 정렬, 플레이리스트 순서 바꾸기, 가로 바 목록, 긴 플레이리스트 읽기, 바 셔플 버튼, 로그인 유지 보강, 재생 중 GPU 사용 줄이기, 정렬한 순서대로 재생, 실제 다음 곡 표시, 곡 넘김 반응 개선, 초소형 멈춤 버튼, 버튼 클릭 씹힘 수정, 재생 오류 대처, Linux 요청 줄이기, 정렬 재생 중 목록 이탈 수정, Linux에서 YouTube Music 조종 ([PR #1](https://github.com/vikira12/music-on-desk/pull/1), [PR #2](https://github.com/vikira12/music-on-desk/pull/2), [PR #3](https://github.com/vikira12/music-on-desk/pull/3), [PR #4](https://github.com/vikira12/music-on-desk/pull/4), [PR #5](https://github.com/vikira12/music-on-desk/pull/5), [PR #6](https://github.com/vikira12/music-on-desk/pull/6), [PR #7](https://github.com/vikira12/music-on-desk/pull/7), [PR #8](https://github.com/vikira12/music-on-desk/pull/8), [PR #9](https://github.com/vikira12/music-on-desk/pull/9), [PR #10](https://github.com/vikira12/music-on-desk/pull/10)) |
+| [Heiji57](https://github.com/Heiji57) | Spotify 없이 YouTube Music만 쓰는 화면(가짜 곡 대신 안내), Linux에서 Chrome 탭·설치한 앱 기본 연결, 투명도 바 위치 맞춤 |
 
 버전별 자세한 내용은 [변경 내역](CHANGELOG.md)에 있습니다.
 

@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const layout = require('./layout');
 const { MockPlayer } = require('./player/mock');
+const { NoSpotify } = require('./player/none');
 const { SpotifyPlayer } = require('./player/spotify');
 const { Mpris } = require('./player/mpris');
 const { Smtc } = require('./player/smtc');
@@ -26,11 +27,11 @@ if (LINUX) app.commandLine.appendSwitch('ozone-platform', 'x11');
 if (!LINUX && path.basename(app.getPath('userData')) === NAME) app.setPath('userData', path.join(app.getPath('appData'), OLD_NAME));
 
 const SCALES = { s: 0.9, m: 1, l: 1.15 };
-const DEFAULTS = { skin: 'vinyl', mode: 'dark', shape: 'tile', size: 'm', alpha: 100, onTop: true, defaultSource: 'spotify', ytmChrome: false, listOrder: [], trackSort: 'default', view: 'bar', anchor: null, flip: false, home: null, recentSearches: [], drafts: [], subs: [], notified: {} };
+const DEFAULTS = { skin: 'vinyl', mode: 'dark', shape: 'tile', size: 'm', alpha: 100, onTop: true, defaultSource: 'spotify', chromeTabs: true, listOrder: [], trackSort: 'default', view: 'bar', anchor: null, flip: false, home: null, recentSearches: [], drafts: [], subs: [], notified: {} };
 const VALID = {
   skin: (v) => ['vinyl', 'glass', 'mono'].includes(v), mode: (v) => ['system', 'light', 'dark'].includes(v),
   shape: (v) => ['tile', 'lp'].includes(v), size: (v) => v in SCALES, alpha: (v) => v >= 40 && v <= 100,
-  onTop: (v) => typeof v === 'boolean', ytmChrome: (v) => typeof v === 'boolean', defaultSource: (v) => ['spotify', 'ytmusic'].includes(v),
+  onTop: (v) => typeof v === 'boolean', chromeTabs: (v) => typeof v === 'boolean', defaultSource: (v) => ['spotify', 'ytmusic'].includes(v),
   trackSort: (v) => ['default', 'recent', 'title', 'artist', 'length'].includes(v),
   listOrder: (v) => Array.isArray(v) && v.length <= 1000 && v.every((x) => typeof x === 'string' && x.length <= 64), view: (v) => ['mini', 'bar'].includes(v),
   recentSearches: (v) => Array.isArray(v) && v.every((x) => typeof x === 'string'),
@@ -42,7 +43,8 @@ let win, tray, player, settings, place, drag, saveTimer, keys = {};
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 
 function loadSettings() {
-  try { return { ...DEFAULTS, ...JSON.parse(fs.readFileSync(settingsFile(), 'utf8')) }; } catch { return { ...DEFAULTS }; }
+  // 0.3.9의 ytmChrome은 기본값(꺼짐)도 파일에 남아 직접 끈 것인지 알 수 없으므로 버리고, 새 기본값(켜짐)의 chromeTabs를 쓴다
+  try { const { ytmChrome, ...saved } = JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); return { ...DEFAULTS, ...saved }; } catch { return { ...DEFAULTS }; }
 }
 function writeSettings() { clearTimeout(saveTimer); fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2)); }
 function saveSettings() { clearTimeout(saveTimer); saveTimer = setTimeout(writeSettings, 300); }
@@ -76,17 +78,17 @@ function ytmImage(buf) {
 // Spotify와 YouTube Music을 한 플레이어로 묶는다. YouTube Music은 앱이나 브라우저가 운영체제(Windows는 SMTC, 리눅스는 MPRIS)에 알려 주는 재생 상태로 조종한다
 const COMMANDS = [...MockPlayer.COMMANDS, 'source', 'openYtm', 'spotifyLists'];
 function createPlayer() {
-  const fallback = process.env.GYEOTNUN_DEMO ? null : process.platform === 'win32' ? new Smtc({ dir: app.getPath('userData') }) : LINUX ? new YtMpris({ anyChrome: settings.ytmChrome === true }) : null;
+  const fallback = process.env.GYEOTNUN_DEMO ? null : process.platform === 'win32' ? new Smtc({ dir: app.getPath('userData') }) : LINUX ? new YtMpris({ anyChrome: settings.chromeTabs === true }) : null;
   const bridge = process.env.GYEOTNUN_DEMO ? null : new YtBridge({ link: new YtLink(), fallback }); // 확장이 있으면 다음 곡과 플레이리스트까지, 없으면 fallback으로 기본 조작만
   return new Hub(createSpotify(), new YtMusicPlayer({ bridge, image: ytmImage }), COMMANDS, { preferred: settings.defaultSource, open: () => openYtm({ openExternal: (u) => shell.openExternal(u) }) });
 }
 function createSpotify() {
-  if (process.env.GYEOTNUN_DEMO) return new MockPlayer();
+  if (process.env.GYEOTNUN_DEMO) return process.env.GYEOTNUN_DEMO === 'off' ? new NoSpotify() : new MockPlayer(); // off: Client ID가 없는 화면 (시험용)
   let clientId = '';
   // 내려받은 버전은 실행 파일 옆의 config.json, 소스로 실행할 때는 app/config.json
   const file = path.join(app.isPackaged ? path.dirname(process.execPath) : __dirname, 'config.json');
-  try { clientId = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')).spotifyClientId; } catch (e) { console.error('config.json이 없거나 잘못됐어요. 가짜 곡으로 시작합니다.', e.message); }
-  if (!clientId) return new MockPlayer();
+  try { clientId = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')).spotifyClientId; } catch (e) { console.error('config.json이 없거나 잘못됐어요. Spotify 없이 시작합니다.', e.message); }
+  if (!clientId) return new NoSpotify();
   // 리눅스는 데스크톱 Spotify 앱이 알려 주는 재생 상태(MPRIS)를 받아 Web API 요청을 줄인다
   return new SpotifyPlayer({ clientId, store,
     // Node의 fetch는 4초만 쉬어도 연결을 끊는다. Chromium 쪽은 연결을 오래 유지해 쉬었다 눌러도 빠르다
@@ -278,7 +280,7 @@ function registerIpc() {
       if (a === 'size') { win.webContents.setZoomFactor(scale()); relayout(); }
       if (a === 'onTop') applyOnTop();
       if (a === 'defaultSource') player.setPreferred(b);
-      if (a === 'ytmChrome') player.ytm.bridge?.setAnyChrome?.(b);
+      if (a === 'chromeTabs') player.ytm.bridge?.setAnyChrome?.(b);
       if (a === 'subs') checkSubs(); else send('settings', uiSettings());
     }
   });
