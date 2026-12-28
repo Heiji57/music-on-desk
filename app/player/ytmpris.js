@@ -154,4 +154,4 @@ class YtMpris extends EventEmitter {
     await this.run(['call', '--session', '--dest', s.app, '--object-path', PATH, '--method', `${PLAYER}.${{ play: 'Play', pause: 'Pause', next: 'Next', prev: 'Previous', seek: 'SetPosition' }[cmd]}`, ...args]);
   }
 }
-module.exports = { YtMpris, isYtmBrowser, isBrowser, isYtmUrl, toSession };
+module.exports = { YtMpris, readArt, isYtmBrowser, isBrowser, isYtmUrl, toSession };
