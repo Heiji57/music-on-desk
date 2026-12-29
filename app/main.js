@@ -236,12 +236,12 @@ function resetPosition() {
   showWindow();
 }
 
-// 단축키로 음량을 5씩 올리고 내린다(5의 배수에 맞춘다). 꾹 누르면 잇달아 들어오므로 화면은 바로 바꾸고, Spotify에는 0.22초에 한 번만 마지막 값을 보낸다
+// 단축키로 음량을 5씩 올리고 내린다(5의 배수에 맞춘다). 꾹 누르면 잇달아 들어오므로 화면은 바로 바꾸고, 플레이어에는 0.22초에 한 번만 마지막 값을 보낸다
 let vol = null;
 function nudgeVolume(dir) {
   const s = player.state();
   if (s.status !== 'ready' || !s.track) return;
-  if (s.source === 'ytmusic') return send('volume', null); // YouTube Music은 다른 앱에서 음량을 바꿀 수 없다
+  if (s.source === 'ytmusic' && !s.can.volume) return send('volume', null); // YouTube Music 음량은 확장이 있어야 바꿀 수 있다
   const from = vol ? vol.to : s.muted ? 0 : s.volume;
   const to = Math.max(0, Math.min(100, dir > 0 ? Math.floor(from / 5) * 5 + 5 : Math.ceil(from / 5) * 5 - 5));
   send('volume', to);

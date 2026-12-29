@@ -22,19 +22,23 @@ const PAGE2 = { onResponseReceivedActions: [{ appendContinuationItemsAction: { c
 
 // 흉내 낸 window. log: 페이지에 보낸 명령
 function page({ loggedIn = true, items = [plain('a', '밤 산책'), wrapped('b', 'b-mv', '물결 소리', '윤슬', '1:02:03'), plain('c', '느린 오후')], auto, autoplay = true, selected = 0, video = 'a', state = 1, fetch, drop = [] } = {}) {
-  const log = [], st = { queue: { items, selectedItemIndex: selected, repeatMode: 'NONE', shuffleEnabled: false, ...(auto && { automixItems: auto, autoplay }) } }, subs = new Set();
+  const log = [], st = { queue: { items, selectedItemIndex: selected, repeatMode: 'NONE', shuffleEnabled: false, ...(auto && { automixItems: auto, autoplay }) }, player: { volume: 31, muted: false } }, subs = new Set();
   const store = { getState: () => st, dispatch: (a) => log.push(a), subscribe: (f) => { subs.add(f); return () => subs.delete(f); } };
   // 자동재생 곡을 고르면 실제 페이지도 그 곡을 대기열 끝으로 옮긴다
   const dispatch = (a) => { log.push(a); const q = st.queue; if (a.type === 'SET_REPEAT') st.queue = { ...q, repeatMode: a.payload }; if (a.type === 'SHIFT_AUTOPLAY_ITEMS') st.queue = { ...q, items: [...q.items, ...a.payload], automixItems: q.automixItems.filter((i) => !a.payload.includes(i)) }; };
   const videoEl = Object.assign(new EventTarget(), {});
   const player = { state, video, time: 12.5, duration: 245, on: [], getPlayerState() { return this.state; }, getVideoData() { return { video_id: this.video, title: '영상 제목', author: '영상 가수' }; }, getCurrentTime() { return this.time; }, getDuration() { return this.duration; },
     playVideo() { log.push('play'); }, pauseVideo() { log.push('pause'); }, seekTo(s) { log.push('seek ' + s); }, addEventListener(n, f) { this.on.push([n, f]); }, removeEventListener(n, f) { this.on = this.on.filter((x) => x[1] !== f); } };
+  // 실제 페이지처럼 막대가 바뀌면 소리도 바뀐다. 0으로 내리면 음소거가 되고 전의 음량은 남는다
+  const slider = Object.assign(new EventTarget(), { value: 31 });
+  slider.addEventListener('change', () => { log.push('volume ' + slider.value); st.player = slider.value > 0 ? { volume: slider.value, muted: false } : { ...st.player, muted: true }; });
   const asked = [];
   const els = {
     '#queue': { queue: { store: { store } }, dispatch },
     'ytmusic-app': { networkManager: { fetch: async (url, body) => { asked.push([url, body]); return (fetch || defaults)(url, body); } }, handleNavigationEndpoint: (e) => log.push(e) },
     '#movie_player': player, video: videoEl,
     'ytmusic-player-bar .shuffle': { click: () => { log.push('shuffle'); st.queue = { ...st.queue, shuffleEnabled: !st.queue.shuffleEnabled }; } },
+    '#volume-slider': slider, 'ytmusic-player-bar .volume': { click: () => { log.push('mute'); st.player = { ...st.player, muted: !st.player.muted }; } },
     '.next-button.ytmusic-player-bar': { click: () => log.push('next') }, '.previous-button.ytmusic-player-bar': { click: () => log.push('prev') }
   };
   for (const d of drop) delete els[d];
