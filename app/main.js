@@ -1,10 +1,11 @@
-const { app, BrowserWindow, Menu, Notification, Tray, clipboard, globalShortcut, ipcMain, nativeImage, net, nativeTheme, powerMonitor, safeStorage, screen, shell } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, clipboard, globalShortcut, ipcMain, nativeImage, net, nativeTheme, powerMonitor, safeStorage, screen, session, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
+const { spawn } = require('node:child_process');
 const layout = require('./layout');
 const { MockPlayer } = require('./player/mock');
 const { NoSpotify } = require('./player/none');
-const { SpotifyPlayer } = require('./player/spotify');
+const { SpotifyPlayer, clientIdFrom } = require('./player/spotify');
 const { Mpris } = require('./player/mpris');
 const { Smtc } = require('./player/smtc');
 const { YtMpris } = require('./player/ytmpris');
@@ -82,12 +83,23 @@ function createPlayer() {
   const bridge = process.env.GYEOTNUN_DEMO ? null : new YtBridge({ link: new YtLink(), fallback }); // 확장이 있으면 다음 곡과 플레이리스트까지, 없으면 fallback으로 기본 조작만
   return new Hub(createSpotify(), new YtMusicPlayer({ bridge, image: ytmImage }), COMMANDS, { preferred: settings.defaultSource, open: () => openYtm({ openExternal: (u) => shell.openExternal(u), openPath: (f) => shell.openPath(f) }) });
 }
+// 내려받은 버전은 실행 파일 옆의 config.json, 소스로 실행할 때는 app/config.json
+let clientId = '';
+function readClientId() {
+  try { return clientIdFrom(fs.readFileSync(path.join(app.isPackaged ? path.dirname(process.execPath) : __dirname, 'config.json'), 'utf8')); }
+  catch (e) { console.error('config.json을 읽지 못했어요. Spotify 없이 시작합니다.', e.message); return ''; }
+}
+// 켜 둔 채로 Client ID를 넣거나 고쳤는지. 앱을 다시 켜면(second-instance) 켜져 있던 앱이 새 값으로 다시 시작한다
+const newClientId = () => { const id = process.env.GYEOTNUN_DEMO ? '' : readClientId(); return !!id && id !== clientId; };
+// 리눅스에서 app.relaunch()로 켠 앱은 권한을 높일 수 없어, 보안 샌드박스 도우미(chrome-sandbox)를 쓰는 Ubuntu 등에서는 켜지자마자 죽는다. 그래서 이 앱이 꺼지기를 기다렸다가 켜는 셸을 따로 띄운다
+function restart() {
+  if (LINUX) spawn('/bin/sh', ['-c', 'for i in $(seq 100); do kill -0 "$0" 2>/dev/null || break; sleep 0.1; done; exec "$@"', String(process.pid), process.execPath, ...process.argv.slice(1)], { detached: true, stdio: 'ignore' }).unref();
+  else app.relaunch();
+  app.quit();
+}
 function createSpotify() {
   if (process.env.GYEOTNUN_DEMO) return process.env.GYEOTNUN_DEMO === 'off' ? new NoSpotify() : new MockPlayer(); // off: Client ID가 없는 화면 (시험용)
-  let clientId = '';
-  // 내려받은 버전은 실행 파일 옆의 config.json, 소스로 실행할 때는 app/config.json
-  const file = path.join(app.isPackaged ? path.dirname(process.execPath) : __dirname, 'config.json');
-  try { clientId = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')).spotifyClientId; } catch (e) { console.error('config.json이 없거나 잘못됐어요. Spotify 없이 시작합니다.', e.message); }
+  clientId = readClientId();
   if (!clientId) return new NoSpotify();
   // 리눅스는 데스크톱 Spotify 앱이 알려 주는 재생 상태(MPRIS)를 받아 Web API 요청을 줄인다
   return new SpotifyPlayer({ clientId, store,
@@ -212,7 +224,7 @@ function buildTray() {
     { label: '화면 오른쪽 아래로 되돌리기', click: () => { settings.anchor = null; resetPosition(); } }
   ];
   if (player.demo) {
-    const states = [['ready', '재생'], ['loading', '불러오는 중'], ['login', '로그인 전'], ['nodevice', '기기 없음'], ['offline', '인터넷 끊김'], ['error', '오류']];
+    const states = [['ready', '재생'], ['loading', '불러오는 중'], ['login', '로그인 전'], ['nodevice', '기기 없음'], ['offline', '인터넷 끊김'], ['error', '오류'], ['denied', '연결 거절']];
     items.push({ type: 'separator' }, { label: '상태 미리보기 (가짜 데이터)', submenu: states.map(([s, label]) => ({ label, click: () => player.simulate(s) })) });
   }
   items.push({ type: 'separator' }, { label: `${NAME} 종료`, click: () => app.quit() });
@@ -297,9 +309,11 @@ else {
     if (argv.includes('--quit')) app.quit();
     else if (cmd === 'volup' || cmd === 'voldown') nudgeVolume(cmd === 'volup' ? 1 : -1);
     else if (cmd) cmd === 'fold' ? send('fold') : key(cmd)();
+    else if (newClientId()) restart();
     else if (win) showWindow();
   });
   app.whenReady().then(() => {
+    session.defaultSession.setSpellCheckerLanguages([]); // 쓰지 않는 맞춤법 검사가 켤 때 Google에서 사전(11MB)을 내려받지 않게 한다
     settings = loadSettings();
     player = createPlayer();
     player.on('state', (s) => send('state', s));

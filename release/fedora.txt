@@ -1,20 +1,26 @@
 music on desk - Fedora용(.rpm), 시험 중
 
 [설치] sudo dnf install ./music-on-desk-*.x86_64.rpm
+[새 버전] 앱을 끄고 새로 받은 rpm을 같은 명령으로 설치한 뒤, Chrome을 완전히 닫았다가 다시 엽니다.
+   같은 폴더에 옛 rpm이 남아 있으면 오류가 나므로 먼저 지웁니다.
 [삭제] sudo dnf remove music-on-desk
-[준비] Spotify Premium 계정과 Spotify 앱이 필요합니다.
+[준비] Spotify를 조종하려면 Spotify Premium 계정과 Spotify 앱이 필요합니다.
+   YouTube Music만 쓸 때는 1~2번을 건너뜁니다.
 
-1. https://developer.spotify.com/dashboard 에서 Create app을 누릅니다.
-   - Redirect URI: http://127.0.0.1:8888/callback
-   - Web API 체크
-2. 앱 설정에 나오는 Client ID를 /etc/music-on-desk/config.json에 넣습니다.
+1. https://developer.spotify.com/dashboard 에 내 Spotify 계정으로 로그인하고 Create app을 누릅니다.
+   - App name, App description: 자유롭게 적습니다
+   - Redirect URI: http://127.0.0.1:8888/callback (똑같이 넣습니다)
+   - 쓸 API를 고르는 칸이 보이면 Web API를 고릅니다
+   - 약관에 동의하고 Save를 누릅니다
+2. 만든 앱의 화면에 나오는 Client ID를 /etc/music-on-desk/config.json에 넣고 저장합니다.
    sudo nano /etc/music-on-desk/config.json
    { "spotifyClientId": "여기에 Client ID" }
-   Client secret은 넣지 마세요. 비워 두면 YouTube Music 리모컨으로만 쓸 수 있습니다.
-   이 파일은 업데이트해도 그대로 남습니다.
+   Client secret은 넣지 마세요. 이 파일은 업데이트해도 그대로 남습니다.
+   앱을 켜 둔 채로 고쳤으면 앱을 한 번 더 실행하세요. 켜져 있던 앱이 새 값으로 다시 시작합니다.
 3. 앱 목록에서 music on desk를 누르거나 터미널에서 music-on-desk 를 실행하고 로그인을 누릅니다.
 
 [자동 시작] 앱의 설정에서 "PC를 켤 때 자동 시작"을 켭니다.
+[끄기] 닫기(X)를 누르면 숨기만 합니다. 완전히 끄려면 트레이 아이콘 메뉴의 "music on desk 종료"를 누르거나 music-on-desk --quit 을 실행합니다.
 [단축키] 앱을 켜 둔 채 설정 > 키보드 > 사용자 지정 단축키에 등록합니다.
    music-on-desk --toggle   (--next, --prev, --fold, --volup, --voldown도 됩니다)
 [YouTube Music] Google Chrome용 확장이 함께 설치됩니다. 설치한 뒤 Chrome을 완전히 닫았다가
@@ -26,3 +32,5 @@ music on desk - Fedora용(.rpm), 시험 중
    Chrome에서 나는 다른 사이트 소리도 YouTube Music으로 보입니다. 싫으면 앱 설정 맨 아래의
    "Chrome 탭·앱도 연결"을 끄고 아래처럼 띄운 전용 창에서 들으세요. (Flatpak 브라우저용 명령은 README에)
    google-chrome --user-data-dir="$HOME/.config/youtube-music" --app=https://music.youtube.com
+
+잘 안 될 때, 지우는 법, 개인정보: https://github.com/vikira12/music-on-desk

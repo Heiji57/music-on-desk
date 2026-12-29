@@ -638,7 +638,7 @@
     'chrome-tabs': () => api.ui('set', 'chromeTabs', !S.chromeTabs),
     login: () => run('login'),
     logout: () => run('logout'),
-    action: () => (P.status === 'off' ? go('settings') : run({ login: 'login', nodevice: 'openApp', ytoff: 'openYtm', ytidle: 'openYtm' }[P.status] || 'retry')),
+    action: () => (['off', 'denied'].includes(P.status) ? go('settings') : run({ login: 'login', nodevice: 'openApp', ytoff: 'openYtm', ytidle: 'openYtm' }[P.status] || 'retry')),
     'open-spotify': () => run('openTrack'),
     // 누르면 그 플레이리스트를 바로 재생한다. 정렬을 바꿔 뒀으면 보이는 순서의 첫 곡부터 튼다
     'pan-list': async (d) => {

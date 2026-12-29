@@ -42,6 +42,7 @@ PY
   # 개인 config.json과 테스트는 넣지 않는다
   for f in main.js desktop.js match.js colors.js layout.js preload.js package.json player renderer assets; do cp -r "app/$f" "$out/resources/app/"; done
   cp -r dist/work/extension "$out/extension"
+  cp LICENSE "$out/resources/app/LICENSE" # 맨 위의 LICENSE는 Electron의 것
   cp app/config.example.json "$out/config.json"
   cp "release/$label.txt" "$out/읽어주세요.txt"
   if [ $os = win32 ]; then

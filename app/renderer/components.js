@@ -48,12 +48,15 @@
       cTitle: 'Spotify 계정을 연결해 주세요', cSub: '지금 듣는 곡을 여기서 보고<br>바로 조작할 수 있어요.', cBtn: 'Spotify로 로그인', cNote: '브라우저에서 로그인 창이 열려요' },
     nodevice: { title: '재생 중인 기기 없음', sub: 'Spotify 앱을 켜주세요', btn: '앱 열기', ghost: false, icon: 'device',
       cTitle: '재생 중인 기기가 없어요', cSub: 'Spotify 앱을 켜고<br>아무 곡이나 재생해 주세요.', cBtn: 'Spotify 앱 열기', cNote: '앱이 켜지면 자동으로 연결돼요' },
-    off: { title: 'Spotify 연결 안 함', sub: 'Client ID를 넣으면 쓸 수 있어요', btn: '설정', ghost: true, icon: 'login',
-      cTitle: 'Spotify를 연결하지 않았어요', cSub: 'config.json에 Client ID를 넣으면<br>쓸 수 있어요.', cBtn: '설정 열기', cNote: '위의 로고를 누르면 YouTube Music으로 바뀌어요' },
+    off: { title: 'Spotify 연결 안 함', sub: 'Client ID를 넣고 다시 켜 주세요', btn: '설정', ghost: true, icon: 'login',
+      cTitle: 'Spotify를 연결하지 않았어요', cSub: 'config.json에 Client ID를 넣고<br>앱을 다시 켜 주세요.', cBtn: '설정 열기', cNote: '위의 로고를 누르면 YouTube Music으로 바뀌어요' },
     offline: { title: '인터넷 연결 끊김', sub: '연결되면 자동으로 이어져요', btn: '다시 시도', ghost: true, icon: 'offline',
       cTitle: '인터넷에 연결되어 있지 않아요', cSub: '연결이 돌아오면<br>자동으로 다시 불러올게요.', cBtn: '다시 시도', cNote: '' },
     error: { title: 'Spotify 응답 없음', sub: '잠시 후 다시 시도해 주세요', btn: '다시 시도', ghost: true, icon: 'error',
       cTitle: 'Spotify가 응답하지 않아요', cSub: '잠시 후 다시 시도해 주세요.', cBtn: '다시 시도', cNote: '' },
+    // 다른 계정으로 바꿀 수 있게 로그아웃이 있는 설정으로 보낸다. 다시 연결하는 것은 10초마다 저절로 한다
+    denied: { title: 'Spotify가 연결을 거절했어요', sub: 'Premium인지 확인해 주세요', btn: '설정', ghost: true, icon: 'error',
+      cTitle: 'Spotify가 연결을 거절했어요', cSub: 'Premium 계정이어야 해요.<br>다른 사람의 Client ID를 쓴다면<br>그 사람이 내 계정을 등록해야 해요.', cBtn: '설정 열기', cNote: '다른 계정으로 바꾸려면 설정에서 로그아웃하세요' },
     ytoff: { title: 'YouTube Music이 꺼져 있어요', sub: '열어서 곡을 틀면 여기에 보여요', btn: '열기', ghost: false, icon: 'ytm',
       cTitle: 'YouTube Music이 꺼져 있어요', cSub: '열어서 곡을 틀면<br>여기에 보여요.', cBtn: 'YouTube Music 열기', cNote: '곡을 틀면 자동으로 연결돼요' },
     ytidle: { title: '재생 중인 곡이 없어요', sub: 'YouTube Music에서 곡을 틀어 주세요', btn: '보기', ghost: false, icon: 'ytm',
@@ -368,7 +371,7 @@
     return `<div class="set-row" style="min-height:48px"><div style="display:flex;align-items:center;gap:10px;min-width:0">${a?.photo ? `<img class="avatar" src="${esc(a.photo)}" alt="" style="object-fit:cover">` : `<span class="avatar">${a ? esc(Array.from(a.name)[0]) : I.ytm}</span>`}<div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="txt" style="font-weight:650">${esc(a ? a.name : 'YouTube Music')}</span><span class="cap">${esc(sub)}</span></div></div></div>`;
   }
   function settings(o) {
-    const s = o.settings, sp = o.spotify || o, off = sp.status === 'off', inUse = !off && sp.status !== 'login', has = !!o.ytmOn;
+    const s = o.settings, sp = o.spotify || o, off = sp.status === 'off', no = sp.status === 'denied', inUse = !off && sp.status !== 'login', has = !!o.ytmOn;
     const seg = (name, key, list) => `<div class="set-row" style="min-height:36px"><span class="lbl">${name}</span><div class="seg" role="radiogroup" aria-label="${name}">${list.map(([v, l]) => `<button class="${v === s[key] ? 'sel' : ''}" role="radio" aria-checked="${v === s[key]}" data-act="set" data-name="${key}" data-val="${v}">${l}</button>`).join('')}</div></div>`;
     const kbd = (label, keys) => `<div class="set-row kbd-row"><span class="lbl">${label}</span><span class="kbd">${['Ctrl', 'Alt', ...keys.map((k) => ({ Right: '→', Left: '←', Up: '↑', Down: '↓', PageUp: 'PgUp', PageDown: 'PgDn' }[k] || k || '없음'))].map((k) => `<kbd>${k}</kbd>`).join('')}</span></div>`;
     const name = o.user?.name || '';
@@ -387,7 +390,7 @@
         ${kbd('재생 / 일시정지', [s.keys.toggle])}${kbd('다음·이전 · 접기/펼치기', [s.keys.next, s.keys.prev, s.keys.fold])}${kbd('음량 올리기·내리기', [s.keys.volUp, s.keys.volDown])}
         <p class="sec-label">계정</p>
         ${seg('기본 앱', 'defaultSource', [['spotify', 'Spotify'], ['ytmusic', 'YouTube Music']])}
-        ${ytm(o) || (off && o.account) ? ytmAccount(o) : ''}${ytm(o) && !off ? '' : `<div class="set-row" style="min-height:48px"><div style="display:flex;align-items:center;gap:10px;min-width:0"><span class="avatar">${inUse ? esc(Array.from(name)[0] || '?') : '–'}</span><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="txt" style="font-weight:650">${off ? 'Spotify 연결 안 함' : inUse ? esc(name) : '로그인 전'}</span><span class="cap">${off ? 'config.json에 Client ID를 넣으면 쓸 수 있어요' : sp.demo ? '가짜 데이터로 체험 중' : inUse ? 'Spotify 계정 연결됨' : 'Spotify 계정을 연결해 주세요'}</span></div></div>${off ? '' : `<button class="btn ghost" data-act="${inUse ? 'logout' : 'login'}">${inUse ? '로그아웃' : '로그인'}</button>`}</div>`}
+        ${ytm(o) || (off && o.account) ? ytmAccount(o) : ''}${ytm(o) && !off ? '' : `<div class="set-row" style="min-height:48px"><div style="display:flex;align-items:center;gap:10px;min-width:0"><span class="avatar">${inUse ? esc(Array.from(name)[0] || '?') : '–'}</span><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="txt" style="font-weight:650">${off ? 'Spotify 연결 안 함' : inUse ? esc(name) || (no ? '거절된 계정' : '') : '로그인 전'}</span><span class="cap">${off ? 'config.json에 Client ID를 넣고 다시 켜 주세요' : no ? 'Premium이 아니거나 등록되지 않은 계정이에요' : sp.demo ? '가짜 데이터로 체험 중' : inUse ? 'Spotify 계정 연결됨' : 'Spotify 계정을 연결해 주세요'}</span></div></div>${off ? '' : `<button class="btn ghost" data-act="${inUse ? 'logout' : 'login'}">${inUse ? '로그아웃' : '로그인'}</button>`}</div>`}
         <div class="set-row" style="min-height:44px"><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="lbl">YouTube Music</span><span class="cap">${has ? (o.link === 'ok' ? '연결됨' : '연결됨 · 재생·멈춤·이전·다음만 돼요') : o.link === 'ok' ? '열려 있어요 · 곡을 틀면 보여요' : s.linux ? (s.chromeTabs ? 'Firefox나 Chrome에서 곡을 틀면 연결돼요' : 'Firefox나 전용 창에서 곡을 틀면 연결돼요') : '설치한 YouTube Music 앱에서 곡을 틀면 연결돼요'}</span></div>${has ? `<span class="end" style="color:var(--accent)">${I.check}</span>` : ''}</div>
         <div class="set-row" style="min-height:44px"><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="lbl">Chrome 확장</span><span class="cap">${{ ok: '연결됨 · 다음 곡과 플레이리스트를 볼 수 있어요', old: '확장을 새 버전으로 바꿔 주세요' }[o.link] || '다음 곡과 플레이리스트를 보려면 필요해요'}</span></div>${o.link === 'ok' ? `<span class="end" style="color:var(--accent)">${I.check}</span>` : ''}</div>
         ${s.linux ? `<div class="set-row" style="min-height:44px"><div style="display:flex;flex-direction:column;gap:2px;min-width:0"><span class="lbl">Chrome 탭·앱도 연결</span><span class="cap">다른 사이트 소리도 YouTube Music으로 보여요</span></div><button class="switch${s.chromeTabs ? ' on' : ''}" data-act="chrome-tabs" role="switch" aria-checked="${!!s.chromeTabs}" aria-label="Chrome 탭·앱도 연결"></button></div>` : ''}
@@ -463,7 +466,7 @@
   /* ---------- 초소형 (커버 타일 72×72 / LP 64×64) ---------- */
   function mini(o) {
     const t = o.track, lk = look(o), tile = o.settings.shape === 'tile';
-    const m = { login: ['login', 'Spotify에 로그인해 주세요'], nodevice: ['device', 'Spotify 앱을 켜주세요'], off: ['login', 'Spotify 연결 안 함'], offline: ['offline', '인터넷 연결이 끊겼어요'], error: ['error', 'Spotify가 응답하지 않아요'], ytoff: ['ytm', 'YouTube Music이 꺼져 있어요'], ytidle: ['ytm', '재생 중인 곡이 없어요'], loading: ['spinner', '불러오는 중'] }[o.status] || (t ? null : ['spinner', '불러오는 중']);
+    const m = { login: ['login', 'Spotify에 로그인해 주세요'], nodevice: ['device', 'Spotify 앱을 켜주세요'], off: ['login', 'Spotify 연결 안 함'], offline: ['offline', '인터넷 연결이 끊겼어요'], error: ['error', 'Spotify가 응답하지 않아요'], denied: ['error', 'Spotify가 연결을 거절했어요'], ytoff: ['ytm', 'YouTube Music이 꺼져 있어요'], ytidle: ['ytm', '재생 중인 곡이 없어요'], loading: ['spinner', '불러오는 중'] }[o.status] || (t ? null : ['spinner', '불러오는 중']);
     const p = m ? '0%' : pctOf(o);
     const root = cls('mini', tile ? 'tile gp' : 'lp', lk.cls, !m && o.playing ? 'is-playing' : 'is-paused', m && 'is-idle', o.enter && 'enter-' + o.enter);
     const status = m ? `<span class="mini-status" aria-hidden="true">${I[m[0]]}</span>` : '';

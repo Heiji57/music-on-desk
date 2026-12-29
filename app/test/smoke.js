@@ -90,6 +90,7 @@ async function main() {
   await wait(1500);
 
   ok('항상 위에 표시', win.isAlwaysOnTop());
+  ok('맞춤법 사전을 내려받지 않음', win.webContents.session.getSpellCheckerLanguages().length === 0);
   ok('포커스를 뺏지 않음', LINUX || (!win.isFocusable() && !win.isFocused()));
   const { keys } = await js('gyeot.init().then((d) => d.settings)');
   console.log('      단축키:', JSON.stringify(keys));
@@ -549,7 +550,10 @@ async function main() {
   await js(`gyeot.ui('set', 'skin', 'vinyl')`);
   screen.getCursorScreenPoint = real;
 
-  for (const s of ['loading', 'login', 'nodevice', 'offline', 'error']) { p.simulate(s); await wait(250); await shot('15-bar-' + s);
+  for (const s of ['loading', 'login', 'nodevice', 'offline', 'denied', 'error']) { p.simulate(s); await wait(250); await shot('15-bar-' + s);
+    if (s === 'denied') ok('연결을 거절당하면 까닭을 알려 주고 글이 잘리지 않음', (await text('.bar .title-text')) === 'Spotify가 연결을 거절했어요' && (await text('.bar .sub')).includes('Premium') && (await js(`[...document.querySelectorAll('.bar .title-text, .bar .sub > span:last-child')].every((e) => e.scrollWidth <= e.clientWidth + 1)`)));
+    if (s === 'denied') { await click('.bar [data-act="action"]', 500); ok('거절당한 계정은 설정에서 로그아웃할 수 있음', (await js(`document.querySelector('.panel').textContent`)).includes('등록되지 않은 계정이에요') && (await has('.panel [data-act="logout"]'))); await js(`document.querySelector('.p-body').scrollTop = 9999`); await shot('15-settings-denied');
+      await click('.p-head [data-act="back"]', 500); await shot('15-card-denied'); await click('.card [data-act="collapse"]', 700); }
     if (s === 'login') ok('안내 화면의 버튼과 닫기가 붙지 않음', (await js(`document.querySelector('.bar .hov').getBoundingClientRect().left - document.querySelector('.bar .btn').getBoundingClientRect().right`)) >= 8); }
   ok('오류 상태 화면', (await text('.bar .title-text')) === 'Spotify 응답 없음');
   await click('[data-act="action"]', 300); ok('다시 시도', (await has('.bar .ctrls')) && p.state().status === 'ready');

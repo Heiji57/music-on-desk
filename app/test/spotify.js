@@ -1,10 +1,15 @@
 // 진짜 Spotify 대신 흉내 낸 서버로 로그인·재생·오류 처리를 확인한다
 const assert = require('node:assert/strict');
-const { SpotifyPlayer } = require('../player/spotify');
+const { SpotifyPlayer, clientIdFrom } = require('../player/spotify');
 const { pick } = require('../colors');
 const real = globalThis.fetch, wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const T = (n) => ({ uri: 'spotify:track:' + n, name: '곡' + n, artists: [{ name: '가' }, { name: '나' }], duration_ms: 200000, explicit: n === 1, album: { images: [{ url: 'https://i.scdn.co/640', width: 640 }, { url: 'https://i.scdn.co/300', width: 300 }, { url: 'https://i.scdn.co/64', width: 64 }] } });
 (async () => {
+  // config.json: 손으로 고치다 틀리기 쉬운 모양도 알아듣고, 예시 글이 그대로면 없는 것으로 본다
+  const ID = '0123456789abcdef0123456789abcdef';
+  for (const t of [`{"spotifyClientId":"${ID}"}`, `\uFEFF{\r\n  "spotifyClientId": " ${ID} "\r\n}\r\n`, `{ "spotifyClientId": ${ID} }`, `{ "spotifyClientId": “${ID}” }`, `${ID}\r\n`, Buffer.from(`\uFEFF{ "spotifyClientId": "${ID}" }`, 'utf16le').toString()]) assert.equal(clientIdFrom(t), ID, t);
+  for (const t of ['', '{}', 'null', '{ "spotifyClientId": "" }', '{ "spotifyClientId": "여기에 Client ID" }']) assert.equal(clientIdFrom(t), '', t);
+
   const log = []; let saved = null, opened = '', routes = {};
   const fetch = async (url, o = {}) => {
     const u = new URL(url), k = `${o.method || 'GET'} ${u.pathname.replace('/v1', '')}`;
@@ -260,6 +265,12 @@ const T = (n) => ({ uri: 'spotify:track:' + n, name: '곡' + n, artists: [{ name
   p.blockedUntil = 0;
   routes['PUT /me/player/play'] = () => err(403, { message: 'x', reason: 'PREMIUM_REQUIRED' });
   await assert.rejects(p.playTrack('spotify:track:1'), /Premium/);
+
+  // Premium이 아니거나 등록되지 않은 계정이라 Spotify가 거절하면(403) '응답 없음'과 나눠 알리고, 풀리면 이어 간다
+  { const back = routes['GET /me/player']; routes['GET /me/player'] = () => new Response('Check settings on https://developer.spotify.com/dashboard, the user may not be registered.', { status: 403 });
+    await p.refresh(); assert.equal(p.state().status, 'denied');
+    routes['GET /me/player'] = () => err(500, { message: 'x' }); await p.refresh(); assert.equal(p.state().status, 'error');
+    routes['GET /me/player'] = playing(1); await p.refresh(); assert.equal(p.state().status, 'ready'); routes['GET /me/player'] = back; }
 
   // 갱신 토큰이 만료되면 로그인 화면으로
   routes['GET /playlists/abc/items'] = { items: [{ added_at: '2026-01-01T00:00:00Z', item: T(1) }, { added_at: '2026-03-01T00:00:00Z', item: T(2) }] }; p.cache.delete('t:abc');

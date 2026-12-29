@@ -36,15 +36,16 @@
 |---|---|---|
 | **Windows 11** | [`music-on-desk-…-windows-x64.zip`](https://github.com/vikira12/music-on-desk/releases/latest) | 사용 중 |
 | **Ubuntu** | [`music-on-desk-…-linux-x64.tar.gz`](https://github.com/vikira12/music-on-desk/releases/latest) | 시험 중 (Ubuntu 24 GNOME X11에서 써 봄) |
-| **Fedora** | [`music-on-desk-…-1.x86_64.rpm`](https://github.com/vikira12/music-on-desk/releases/latest) | 시험 중 (Fedora 44·45에 설치해 가상 화면에서 켜지는 것까지 확인) |
+| **Fedora** | [`music-on-desk-…-1.x86_64.rpm`](https://github.com/vikira12/music-on-desk/releases/latest) | 시험 중 (Fedora 44에서 써 봄, 45는 가상 화면에서 설치와 실행만 확인) |
 
-Spotify **Premium** 계정과 Spotify 앱이 필요합니다.
+Spotify를 조종하려면 Spotify **Premium** 계정과 Spotify 앱이 필요합니다. Spotify는 개인이 만든 앱을 몇 명에게만 열어 주기 때문에, 처음 한 번은 각자 자기 **Client ID**를 만들어 넣어야 합니다. YouTube Music만 쓸 때는 1번을 건너뜁니다.
 
 ### 1. Client ID 만들기 (공통)
 
-1. [Spotify 개발자 대시보드](https://developer.spotify.com/dashboard)에서 **Create app**을 누릅니다.
-2. Redirect URI에 `http://127.0.0.1:8888/callback`을 넣고, **Web API**를 체크한 뒤 저장합니다.
-3. 앱 설정에 나오는 **Client ID**를, 압축을 푼 폴더의 `config.json`에 넣습니다. Fedora용 rpm은 `/etc/music-on-desk/config.json`에 넣습니다.
+1. [Spotify 개발자 대시보드](https://developer.spotify.com/dashboard)에 내 Spotify 계정으로 로그인하고 **Create app**을 누릅니다.
+2. App name과 App description은 자유롭게 적습니다. Redirect URI에는 `http://127.0.0.1:8888/callback`을 똑같이 넣습니다. 쓸 API를 고르는 칸이 보이면 **Web API**를 고릅니다.
+3. 약관에 동의하고 **Save**를 누릅니다.
+4. 만든 앱의 화면에 나오는 **Client ID**를, 압축을 푼 폴더의 `config.json`에 넣고 저장합니다. Fedora용 rpm은 `/etc/music-on-desk/config.json`에 넣습니다.
 
 ```json
 {
@@ -52,13 +53,17 @@ Spotify **Premium** 계정과 Spotify 앱이 필요합니다.
 }
 ```
 
-Client secret은 쓰지 않습니다. 어디에도 넣지 마세요. Client ID가 비어 있으면 Spotify 없이 YouTube Music 리모컨으로만 쓸 수 있습니다.
+Client secret은 쓰지 않습니다. 어디에도 넣지 마세요. 앱을 켜 둔 채로 `config.json`을 고쳤으면 앱을 한 번 더 실행하세요. 켜져 있던 앱이 새 값으로 다시 시작합니다.
 
 ### 2-A. Windows
 
-`music on desk.exe`를 실행하고 **로그인**을 누릅니다. 서명하지 않은 프로그램이라 Windows가 경고를 띄울 수 있습니다.
+1. 압축을 풀고, 폴더를 앞으로 옮기지 않을 곳에 둡니다.
+2. `config.json`을 메모장으로 열어 Client ID를 넣습니다.
+3. `music on desk.exe`를 실행하고 **로그인**을 누릅니다.
 
-바탕화면·시작 메뉴 아이콘과 자동 시작은 그 폴더의 PowerShell에서 한 번만 설정합니다.
+서명하지 않은 프로그램이라 처음에 `Windows의 PC 보호` 창이 나올 수 있습니다. **추가 정보 → 실행**을 누르면 켜집니다. **스마트 앱 컨트롤**이 켜진 PC에서는 아예 막힐 수 있는데, Windows에는 앱 하나만 따로 허용하는 방법이 없습니다.
+
+바탕화면·시작 메뉴 아이콘과 자동 시작은 그 폴더의 PowerShell에서 한 번만 설정합니다. 폴더 창의 주소 칸에 `powershell`을 넣고 Enter를 누르면 그 자리에서 열립니다.
 
 ```powershell
 & ".\music on desk.exe" --install
@@ -74,6 +79,8 @@ sudo chown root:root chrome-sandbox && sudo chmod 4755 chrome-sandbox
 ./start.sh --install    # 앱 목록 아이콘과 자동 시작 (한 번만)
 ```
 
+폴더는 앞으로 옮기지 않을 곳에 두세요. 경로에 빈칸이 있으면 켜지지 않을 수 있습니다.
+
 ### 2-C. Fedora
 
 ```bash
@@ -82,11 +89,9 @@ sudo nano /etc/music-on-desk/config.json    # Client ID 넣기. 업데이트해�
 music-on-desk                                # 실행. 앱 목록에도 music on desk가 생깁니다
 ```
 
-보안 샌드박스 허용은 설치할 때 함께 되므로 따로 할 것이 없습니다. 자동 시작은 앱의 설정에서 켜고, 아래 단축키 명령은 `music-on-desk --toggle`처럼 씁니다. 새 버전은 같은 명령으로 새 rpm을 설치하면 되고, 지울 때는 `sudo dnf remove music-on-desk`입니다. 서명하지 않은 꾸러미라 dnf가 서명 확인을 건너뛰었다고 알려 줍니다.
+보안 샌드박스 허용은 설치할 때 함께 되므로 따로 할 것이 없습니다. 자동 시작은 앱의 설정에서 켜고, 아래 단축키 명령은 `music-on-desk --toggle`처럼 씁니다. 서명하지 않은 꾸러미라 dnf가 서명 확인을 건너뛰었다고 알려 줍니다.
 
-Fedora의 실제 바탕화면(GNOME Wayland)에서는 아직 써 보지 못했습니다. 써 보고 되는지, 안 되는지 [이슈](https://github.com/vikira12/music-on-desk/issues)로 알려 주시면 고치겠습니다.
-
-로그인 정보는 그 PC에만 암호화해 저장하며, Spotify 규칙에 따라 6개월마다 다시 로그인해야 합니다.
+Fedora 44 PC의 Chrome에서 실제 YouTube Music으로 써 봤습니다. 다른 환경에서 되는지, 안 되는지 [이슈](https://github.com/vikira12/music-on-desk/issues)로 알려 주시면 고치겠습니다.
 
 ### Ubuntu·Fedora에서 다른 점
 
@@ -96,6 +101,51 @@ Fedora의 실제 바탕화면(GNOME Wayland)에서는 아직 써 보지 못했�
   ```
 - **로그인 저장:** `gnome-keyring`으로 암호화합니다. 없으면 켤 때마다 로그인해야 합니다.
 - **화면:** 바깥 그림자가 없고, 누르면 다른 창처럼 포커스를 가져갑니다.
+
+### 닫기와 종료
+
+닫기(✕)를 누르면 앱이 꺼지지 않고 숨습니다. 다시 보려면 트레이 아이콘을 누르거나 앱을 한 번 더 실행하세요. 완전히 끄려면 트레이 아이콘 메뉴의 **music on desk 종료**를 누릅니다. 트레이가 없는 Linux 바탕화면에서는 `./start.sh --quit`(Fedora는 `music-on-desk --quit`)으로 끕니다.
+
+### 새 버전으로 바꾸기
+
+새 버전이 나와도 앱이 알려 주지 않으므로 [배포 페이지](https://github.com/vikira12/music-on-desk/releases/latest)에서 확인하세요. 로그인과 설정은 앱 폴더 밖에 저장되어 그대로 남습니다.
+
+1. 앱을 종료합니다.
+2. 새 버전을 깝니다.
+   - **Windows:** 새로 받은 압축을 풀고, 새 폴더의 `config.json`을 지운 뒤 나머지를 모두 지금 쓰는 폴더에 덮어씁니다. 아이콘과 자동 시작이 그대로 이어집니다. 파일이 사용 중이라고 나오면 앱이 아직 꺼지는 중이니 몇 초 뒤 다시 시도합니다.
+   - **Ubuntu:** 지금 쓰는 폴더에서 아래처럼 합니다.
+     ```bash
+     tar xzf 새로-받은-파일.tar.gz --strip-components=1 --exclude=config.json
+     sudo chown root:root chrome-sandbox && sudo chmod 4755 chrome-sandbox
+     ```
+   - **Fedora:** 새로 받은 rpm을 처음과 같은 명령으로 설치합니다. 같은 폴더에 옛 rpm이 남아 있으면 오류가 나므로 먼저 지웁니다.
+3. Chrome 확장을 쓰면 확장도 바꿉니다.
+   - **직접 넣은 확장:** `chrome://extensions`에서 music on desk의 **새로고침**(↻)을 누르고, 열려 있던 YouTube Music 탭도 새로 고칩니다. Chrome을 다시 켜기만 해서는 새 확장으로 바뀌지 않습니다.
+   - **Fedora:** Chrome을 완전히 닫았다가 다시 엽니다.
+
+### 지우기
+
+1. 앱의 설정에서 **로그아웃**하고 **PC를 켤 때 자동 시작**을 끈 뒤, 앱을 종료합니다.
+2. 앱을 지웁니다.
+   - **Windows:** 앱 폴더와 바탕화면·시작 메뉴의 아이콘을 지웁니다.
+   - **Ubuntu:** 앱 폴더와 `~/.local/share/applications/music-on-desk.desktop`을 지웁니다.
+   - **Fedora:** `sudo dnf remove music-on-desk`를 실행합니다.
+3. 설정이 저장된 폴더를 지웁니다. Windows는 `%APPDATA%\곁눈`(앱의 옛 이름), Linux는 `~/.config/music on desk`입니다.
+4. 확장을 직접 넣었으면 `chrome://extensions`에서 지웁니다.
+
+Chrome에 앱의 위치를 알려 주던 등록 한 줄은 남습니다. 그대로 두어도 되지만, 지우려면 Windows는 `reg delete "HKCU\Software\Google\Chrome\NativeMessagingHosts\io.github.music_on_desk" /f`를 실행하고, Ubuntu는 `~/.config/google-chrome/NativeMessagingHosts/io.github.music_on_desk.json`을 지웁니다.
+
+### 잘 안 될 때
+
+| 보이는 것 | 할 일 |
+|---|---|
+| 브라우저에 `INVALID_CLIENT` | 대시보드의 Redirect URI가 `http://127.0.0.1:8888/callback`과 똑같은지, `config.json`에 Client secret이 아니라 **Client ID**를 넣었는지 봅니다. |
+| `Spotify 연결 안 함` | `config.json`에서 Client ID를 찾지 못했습니다. 넣고 저장한 뒤 앱을 한 번 더 실행합니다. |
+| `Spotify가 연결을 거절했어요` | Premium 계정인지 봅니다. 다른 사람의 Client ID를 쓴다면 [그 사람이 내 계정을 등록](#다른-기기-다른-계정)해야 합니다. |
+| `재생 중인 기기 없음` | Spotify 앱을 켜고 아무 곡이나 한 번 틉니다. |
+| YouTube Music이 안 보임 | 확장을 쓰면 앱 설정 아래쪽의 **Chrome 확장**에서 연결됐는지 보고, 안 쓰면 [Windows](#windows)·[Linux](#linux)의 조건을 봅니다. |
+
+그래도 안 되면 [이슈](https://github.com/vikira12/music-on-desk/issues)에 운영체제와 화면에 나온 글을 적어 주세요.
 
 ## YouTube Music
 
@@ -193,7 +243,15 @@ flatpak run --command=sh com.google.Chrome -c 'chrome --user-data-dir="$XDG_CONF
 ## 다른 기기, 다른 계정
 
 - **내 다른 PC:** 같은 Client ID를 넣고 같은 계정으로 로그인하면 됩니다. 구독 메모와 멜론에서 가져온 목록은 PC마다 따로 저장됩니다.
-- **다른 사람:** 각자 자기 Client ID를 만드는 방법을 권합니다. 내 Client ID를 같이 쓰려면 대시보드의 **User Management**에 그 사람의 Spotify 이메일을 먼저 등록해야 하고, 인원 제한(5명)이 있습니다.
+- **다른 사람:** 각자 자기 Client ID를 만드는 방법을 권합니다. 내 Client ID를 같이 쓰려면 대시보드의 **User Management**에 그 사람의 Spotify 이메일을 먼저 등록해야 하고, 나를 뺀 5명까지만 됩니다. 그 사람도 Premium이어야 합니다.
+
+## 개인정보
+
+- music on desk에는 서버가 없습니다. 쓰는 사람의 정보를 모으거나 만든 사람에게 보내지 않습니다.
+- 앱이 스스로 연결하는 곳은 Spotify와, 앨범 커버·프로필 사진이 올라 있는 곳(Spotify와 Google의 이미지 서버)뿐입니다. Chrome 확장이 읽는 것은 [위에](#chrome-확장) 적었습니다.
+- Spotify 비밀번호는 앱이 보지 않습니다. 로그인은 브라우저의 Spotify 페이지에서 하고, 앱은 거기서 받은 로그인 정보를 이 PC에만 암호화해 저장합니다. Spotify 규칙에 따라 6개월마다 다시 로그인해야 합니다.
+- 설정, 구독 메모, 멜론에서 가져온 목록도 이 PC에만 있습니다.
+- **연결을 끊으려면** 앱의 설정에서 **로그아웃**을 누릅니다. 저장한 로그인 정보가 지워집니다. Spotify 쪽 허락까지 거두려면 [Spotify 계정의 앱 관리](https://www.spotify.com/account/apps/)에서 이 앱의 액세스 권한을 없앱니다.
 
 ## 소스로 실행하기
 

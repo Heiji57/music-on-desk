@@ -36,7 +36,7 @@ async function main() {
   ok('작은 바: 가짜 곡 대신 YouTube Music을 여는 화면', t.includes('YouTube Music이 꺼져 있어요') && !(await has('.bar [data-act="toggle"]')) && !(await has('.sp-icon')), t);
   await shot('20-off-bar');
   await press('.bar .src-switch'); t = await text();
-  ok('아이콘을 누르면 Spotify로 바뀌고 까닭을 알려 줌', t.includes('Spotify 연결 안 함') && t.includes('Client ID') && (await has('.bar .src-switch .sp-icon')), t);
+  ok('아이콘을 누르면 Spotify로 바뀌고 까닭을 알려 줌', t.includes('Spotify 연결 안 함') && t.includes('Client ID를 넣고 다시 켜 주세요') && (await has('.bar .src-switch .sp-icon')), t);
   await shot('20-off-bar-spotify');
   await press('.bar [data-act="action"]');
   t = await text();

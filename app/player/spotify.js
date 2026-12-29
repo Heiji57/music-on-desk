@@ -12,6 +12,13 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // message가 '!'로 시작하면 화면에 그대로 보여준다
 class ApiError extends Error { constructor(status, message, reason) { super(message); this.status = status; this.reason = reason; } }
 
+// config.json에서 Client ID를 꺼낸다. 손으로 고치는 파일이라 따옴표를 빼먹거나 Client ID만 붙여넣어도 알아듣고, 안내문의 예시 글이 그대로면 없는 것으로 본다
+function clientIdFrom(text) {
+  let v = ''; text = text.replace(/\0/g, ''); // Windows PowerShell에서 >로 저장하면(UTF-16) 글자 사이에 0이 낀다
+  try { v = String(JSON.parse(text.replace(/^\uFEFF/, '')).spotifyClientId ?? '').trim(); } catch { /* 형식이 틀렸으면 아래에서 찾는다 */ }
+  return /^[\w-]+$/.test(v) ? v : text.match(/\b[0-9a-f]{32}\b/i)?.[0] || '';
+}
+
 const image = (list, want) => { const s = (list || []).slice().sort((a, b) => (a.width || 999) - (b.width || 999)); return (s.find((i) => (i.width || 999) >= want) || s.at(-1))?.url || null; };
 const wrapSlice = (a, from, n) => Array.from({ length: Math.min(n, a.length) }, (_, k) => a[(from + k) % a.length]); // from부터 n개, 끝에 닿으면 처음으로 돌아간다
 function toTrack(t) {
@@ -201,7 +208,8 @@ class SpotifyPlayer extends EventEmitter {
     } catch (e) {
       if (!this.tokens) return;
       console.error('상태 확인', e.status || '', e.message);
-      if (seq === this.seq && !(e.status === 429 && this.s.track)) this.set({ status: e.status ? 'error' : 'offline' });
+      // 403은 Premium이 아니거나 이 Client ID에 등록되지 않은 계정이라는 뜻이다. 기다려도 풀리지 않으므로 '응답 없음'과 나눠 까닭을 알려 준다
+      if (seq === this.seq && !(e.status === 429 && this.s.track)) this.set({ status: !e.status ? 'offline' : e.status === 403 ? 'denied' : 'error' });
     }
     if (seq === this.seq) { const d = this.nextDelay(); if (d) this.poll(d); }
   }
@@ -604,4 +612,4 @@ class SpotifyPlayer extends EventEmitter {
   }
   openTrack() { const id = this.s.track?.id; this.open(/^spotify:[a-z]+:\w+$/.test(id || '') ? id : 'spotify:'); }
 }
-module.exports = { SpotifyPlayer, toTrack };
+module.exports = { SpotifyPlayer, toTrack, clientIdFrom };
