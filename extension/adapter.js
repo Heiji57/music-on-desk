@@ -135,7 +135,7 @@ function musicOnDeskAdapter(win, { kick = 700, settle = 100 } = {}) {
     return () => { win.clearTimeout(t); if (typeof off === 'function') off(); p?.removeEventListener?.('onStateChange', hit); for (const e of events) v?.removeEventListener(e, hit); };
   }
   // 지켜보는 대상. 새로 만들어졌는지 알아볼 때 쓴다
-  const targets = () => [player(), queueEl(), $('video')];
+  const targets = () => [player(), queueEl(), store(), $('video')];
   return { can, targets, state, queue, lists, listTracks, account, playQueue, playList, shuffle, repeat, volume, mute, subscribe,
     play: () => player().playVideo(), pause, seek: (to) => player().seekTo(to / 1000, true),
     next: () => $('.next-button.ytmusic-player-bar').click(), prev: () => $('.previous-button.ytmusic-player-bar').click() };

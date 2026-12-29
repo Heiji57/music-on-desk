@@ -674,6 +674,13 @@ async function main() {
         await click('.card [data-act="mute"]'); const off = await val(); await click('.card [data-act="mute"]'); ok('YouTube Music 음소거와 해제', now().endsWith(',mute true,mute false') && off === '0' && Number(await val()) === Math.round(v), now() + ' / ' + off);
         await at({ volume: 31 }); const m = sent.length; for (const k of ['volup', 'volup', 'voldown']) { app.emit('second-instance', {}, ['x', '--' + k]); await wait(300); }
         ok('YouTube Music을 듣는 중 음량 단축키', sent.slice(m).join() === 'volume 35,volume 40,volume 35' && p.state().volume === 64 && (await text('.card .toast')).includes('음량 35%'), sent.slice(m).join() + ' / ' + p.state().volume + ' / ' + await text('.card .toast'));
+        { // 단축키를 누르고 있는 사이 다른 쪽으로 바뀌면 앞쪽 음량을 넘기지 않는다
+          const up = () => app.emit('second-instance', {}, ['x', '--volup']); await at({ volume: 20 }); p.set({ volume: 80, muted: false }); ctx.hub.source('spotify'); await wait(300);
+          const k = sent.length; up(); await wait(50); up(); ctx.hub.source('ytmusic'); up(); await wait(600);
+          ok('단축키를 누르는 사이 YouTube Music으로 바뀌면 그쪽 음량에서 다시 셈', sent.slice(k).join() === 'volume 25' && p.state().volume === 85, sent.slice(k).join() + ' / ' + p.state().volume); }
+        { // 음량을 모르는 옛 확장
+          const can = y.lists.can; y.lists.can = { ...can, volume: false }; app.emit('second-instance', {}, ['x', '--volup']); await wait(200);
+          ok('연결된 확장이 옛것이면 새로 고치라고 알림', (await text('.card .toast')).includes('Chrome 확장을 새로 고치면 음량을 바꿀 수 있어요'), await text('.card .toast')); y.lists.can = can; }
         p.set({ volume: was.volume, muted: was.muted }); await at({}); await wait(1500); }
       await click('.card .foot [data-to="lists"]', 500);
       ok('목록 화면: YouTube Music 플레이리스트만, 편집·가져오기 없음', (await js(`[...document.querySelectorAll('[data-act="list-open"] .title-text')].map((e) => e.textContent).join()`)) === '지금 재생목록,좋아요 표시한 음악,유튜브 작업곡' && !(await has('[data-drag-id]')) && !(await has('[data-act="list-ask"]')) && !(await has('[data-to="imports"]')) && (await has('.p-head .yt-icon')));
