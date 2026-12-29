@@ -2,6 +2,20 @@
 
 누가 무엇을 만들었는지 함께 적습니다. 날짜는 한국 시간입니다.
 
+## [1.0.0](https://github.com/vikira12/music-on-desk/releases/tag/v1.0.0)
+
+2026-12-29 · [vikira12](https://github.com/vikira12)
+
+첫 정식 버전입니다. 기능은 0.3.12와 같고, 처음 받은 사람이 막히던 곳을 고치고 안내를 새로 썼습니다.
+
+- Client ID를 넣고 **앱을 한 번 더 실행하면** 바로 적용됩니다. 지금까지는 켜 둔 앱을 트레이에서 완전히 끄기 전에는 몇 번을 다시 실행해도 `Spotify 연결 안 함`으로 남아 있었습니다.
+- `config.json`에서 따옴표를 빼먹거나 Client ID만 붙여넣어도 알아듣습니다.
+- Premium이 아니거나 그 Client ID에 등록되지 않은 계정이면 `Spotify가 연결을 거절했어요`와 함께 까닭을 알려 줍니다. 지금까지는 잠깐 응답이 없는 것처럼 보였습니다. 설정에서 로그아웃하고 다른 계정으로 바꿀 수 있습니다.
+- 처음 켤 때 쓰지도 않는 맞춤법 사전(11MB)을 Google에서 내려받던 것을 없앴습니다. 이제 앱이 스스로 연결하는 곳은 Spotify와 앨범 커버·프로필 사진이 있는 곳뿐입니다.
+- [README](README.md#내려받기)의 Client ID 만드는 순서를 요즘 Spotify 대시보드에 맞추고, Windows 경고 창, 새 버전으로 바꾸기, 지우기, 잘 안 될 때, 개인정보를 더했습니다.
+- 직접 넣은 Chrome 확장은 앱을 새 버전으로 바꾼 뒤 `chrome://extensions`에서 **새로고침**(↻)을 눌러야 새 코드로 바뀝니다. Chrome만 다시 켜면 버전 표시만 바뀌고 옛 코드가 계속 도는 것을 실제 Chrome 159에서 확인했습니다.
+- 배포 파일에 이 프로젝트의 MIT 라이선스 글을 함께 넣습니다.
+
 ## [0.3.12](https://github.com/vikira12/music-on-desk/releases/tag/v0.3.12)
 
 2026-12-28 · [Heiji57](https://github.com/Heiji57) · [PR #12](https://github.com/vikira12/music-on-desk/pull/12)
