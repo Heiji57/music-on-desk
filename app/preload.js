@@ -1,5 +1,5 @@
 const { contextBridge, ipcRenderer } = require('electron');
-const EVENTS = ['state', 'layout', 'settings', 'visible', 'fold', 'open', 'volume'];
+const EVENTS = ['state', 'layout', 'settings', 'visible', 'fold', 'open', 'volume', 'tracks'];
 contextBridge.exposeInMainWorld('gyeot', {
   init: () => ipcRenderer.invoke('init'),
   player: (cmd, ...args) => ipcRenderer.invoke('player', cmd, args),

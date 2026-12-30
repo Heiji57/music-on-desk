@@ -319,6 +319,7 @@ else {
     settings = loadSettings();
     player = createPlayer();
     player.on('state', (s) => send('state', s));
+    player.on('tracks', (x) => send('tracks', x));
     player.start?.();
     if (!process.env.GYEOTNUN_DEMO) register({ userData: app.getPath('userData') }).catch((e) => console.error('확장 연결 등록', e.message)); // 못 해도 앱은 그대로 쓴다
     registerShortcuts();

@@ -7,6 +7,8 @@
 2026-12-29 · [Heiji57](https://github.com/Heiji57)
 
 - YouTube Music에서도 큰 카드의 막대와 단축키로 **음량**을 바꾸고 음소거할 수 있습니다(Chrome 확장 필요). 음량은 YouTube Music 화면에 보이는 값과 같습니다.
+- YouTube Music의 **긴 플레이리스트**를 나누어 받습니다. 누르면 다 받기를 기다리지 않고 바로 틀고, 받은 곡부터 보여 줍니다.
+- Spotify를 듣다가 누른 YouTube Music 곡이 **재생되지 않으면** Spotify를 멈추지 않고 그대로 둡니다. 전에는 둘 다 조용해졌습니다.
 
 ## [1.0.0](https://github.com/vikira12/music-on-desk/releases/tag/v1.0.0)
 

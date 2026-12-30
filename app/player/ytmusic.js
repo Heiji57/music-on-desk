@@ -3,7 +3,7 @@
 const { EventEmitter } = require('node:events');
 const { track, list, account, LOGIN } = require('./ytlink');
 
-const NO = '!YouTube Music에서는 쓸 수 없어요', BROKEN = '!YouTube Music이 바뀌어 목록을 읽지 못해요', MOVED = '!목록이 바뀌었어요. 다시 눌러 주세요';
+const NO = '!YouTube Music에서는 쓸 수 없어요', BROKEN = '!YouTube Music이 바뀌어 목록을 읽지 못해요', MOVED = '!목록이 바뀌었어요. 다시 눌러 주세요', CUT = '!플레이리스트를 끝까지 받지 못했어요', MAX = 5000;
 // 목록 id에는 앞에 이것을 붙인다. 화면을 바꾸는 사이 늦게 누른 것도 id만 보고 제 서비스로 보낸다
 const PRE = 'ytm:', QUEUE = PRE + 'queue', KEEP = 120000, RETRY = [3000, 10000, 30000];
 const MODES = { shuffle: false, repeat: 'off', volume: 0, muted: false }; // 확장이 있을 때만 아는 것
@@ -122,9 +122,42 @@ class YtMusicPlayer extends EventEmitter {
   }
   async playlistTracks(id) {
     if (id === QUEUE) return this.lists?.items || [];
-    const l = this.lists;
-    if (!l) throw new Error('!YouTube Music이 응답하지 않아요');
-    return this.keep(id, false, async () => { const r = await l.request('listTracks', { listId: id.slice(PRE.length) }); if (!Array.isArray(r)) throw new Error(BROKEN); return r.map(track).filter(Boolean); });
+    if (!this.lists) throw new Error('!YouTube Music이 응답하지 않아요');
+    return this.load(id);
+  }
+  // 플레이리스트의 곡을 한 묶음(100곡쯤)씩 끝까지 이어받는다. 받는 중인 것은 got에 있다. rows: 받은 곡, turn: 다음 묶음, end: 다 받았는지
+  // 화면에는 첫 묶음과, 그 뒤로 곡이 두 배가 될 때마다 'tracks'로 알린다(묶음마다 다시 그리면 느리다)
+  load(id) {
+    return this.keep(id, false, () => {
+      const l = this.lists, got = { rows: [], turn: null, end: false }, seen = new Set();
+      const ask = (next) => l.request('listTracks', { listId: id.slice(PRE.length), page: true, ...(next && { next }) });
+      const step = async (next) => {
+        const r = await (next ? ask(next).catch(() => ask(next)).catch(() => { throw new Error(CUT); }) : ask()), list = Array.isArray(r) ? r : r?.tracks; // 옛 확장은 배열로 한꺼번에 준다
+        if (!Array.isArray(list)) throw new Error(BROKEN);
+        for (const t of list.map(track)) if (t) got.rows.push(t);
+        const more = typeof r.next === 'string' && r.next && !seen.has(r.next) && got.rows.length < MAX ? r.next : null;
+        seen.add(more); got.end = !more;
+        return more;
+      };
+      const run = async () => {
+        let next = null, show = 1;
+        do {
+          next = await (got.turn = step(next));
+          if (next && got.rows.length >= show) { show = got.rows.length * 2; this.emit('tracks', { id, tracks: got.rows.slice() }); }
+        } while (next);
+        return got.rows;
+      };
+      return Object.assign(run(), { got });
+    });
+  }
+  // index번째부터 재생할 수 있는 첫 곡. 나올 때까지만 받고 나머지는 기다리지 않는다
+  async firstTrack(id, index) {
+    const { got } = this.load(id);
+    for (;;) {
+      const t = got.rows.slice(index).find((x) => !x.off);
+      if (t || got.end) return t;
+      await got.turn;
+    }
   }
   async nextTracks() { return this.upcoming().slice(1); }
   async upNext() { return (await this.nextTracks()).map((t) => t.id); }
@@ -133,7 +166,7 @@ class YtMusicPlayer extends EventEmitter {
     const l = this.lists;
     if (!l) throw new Error('!YouTube Music이 응답하지 않아요');
     if (id !== QUEUE) {
-      const want = trackId ? { id: trackId, set: setId } : (await this.playlistTracks(id)).slice(index).find((t) => !t.off);
+      const want = trackId ? { id: trackId, set: setId } : await this.firstTrack(id, index);
       if (!want) throw new Error('!재생할 수 있는 곡이 없어요');
       return l.request('playList', { listId: id.slice(PRE.length), trackId: want.id, ...(want.set && { setId: want.set }) });
     }
@@ -144,6 +177,8 @@ class YtMusicPlayer extends EventEmitter {
   // ---- 조작 ----
   toggle() { const on = !this.s.playing; this.act(on ? 'play' : 'pause', null, { playing: on }); }
   pause() { if (this.playing) this.act('pause', null, { playing: false }); }
+  // 재생 중으로 보이지 않아도 멈추라고 보낸다. 시킨 재생이 늦게 시작되는 것을 막는다
+  halt() { try { if (this.present) this.act('pause', null, { playing: false }); else this.bridge.send('pause'); } catch (e) { console.error('YouTube Music 멈춤', e.message); } }
   next() { this.act('next'); }
   prev() { this.act('prev'); }
   seek(ms) { const v = Math.max(0, Math.round(ms)); this.act('seek', v, { progressMs: v }); }

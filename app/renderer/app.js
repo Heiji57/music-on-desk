@@ -183,7 +183,7 @@
   async function openList(id) {
     ui.list = ui.lists.find((l) => l.id === id); ui.tracks = null;
     go('tracks');
-    const t = await call('playlistTracks', id).catch(() => []);
+    const t = await call('playlistTracks', id).catch(() => (ui.list?.id === id && ui.tracks) || []); // 받다가 끊겼으면 받은 데까지 둔다
     if (ui.list?.id === id) { ui.tracks = t; render(); if (id === QUEUE) scrollNow(); }
   }
   async function openAdd(track) {
@@ -369,11 +369,20 @@
     if (!cached && listId && ui.open && seq === openSeq) { // 처음 보는 목록도 이름부터 바로 바꾼다 (곡은 받아 오는 대로 채움)
       Object.assign(ui, { panList: id, panTracks: [], panOrder: null, panShuf: null, panReal: null }); render(); drawn = true;
     }
-    const fresh = await call('playlistTracks', id).catch(() => (cached ? null : []));
+    const part = () => (!cached && ui.open && ui.panList === id && ui.panTracks?.length ? ui.panTracks : null); // 받는 중에 먼저 보여 준 곡
+    const fresh = await call('playlistTracks', id).catch(() => (cached || part() ? null : []));
     if (!fresh) return;
     panCache.set(id, fresh);
+    if (part()) return fillPan(id, fresh); // 보던 자리를 지키며 나머지를 채운다
     if (!drawn || !cached || !sameTracks(cached, fresh)) show(fresh);
   }
+  function fillPan(id, tracks) { Object.assign(ui, { panTracks: tracks, panOrder: playOrder(id, tracks) }); render(); }
+  // 긴 플레이리스트는 받은 데까지 먼저 온다
+  api.on('tracks', ({ id, tracks }) => {
+    if (!S) return;
+    if (ui.view === 'tracks' && ui.list?.id === id && !(ui.tracks?.length >= tracks.length)) { ui.tracks = tracks; render(); }
+    if (ui.open && ui.panList === id && !(ui.panTracks?.length >= tracks.length)) fillPan(id, tracks);
+  });
   // 확장 없이 YouTube Music을 듣는 중에는 띄울 목록이 없다(Spotify 플레이리스트를 띄우면 헷갈린다)
   const canPan = () => P.status === 'ready' && (P.source !== 'ytmusic' || P.listsFrom === 'ytmusic');
   let tWarm;
