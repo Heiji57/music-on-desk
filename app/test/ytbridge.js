@@ -8,8 +8,8 @@ const { Hub } = require('../player/hub');
 const CAN = { queue: true, playQueue: true, lists: true, playList: true, shuffle: true, repeat: true, volume: true };
 class Back extends EventEmitter { sent = []; start() {} stop() { this.stopped = true; } send(...a) { this.sent.push(a[0]); } setAnyChrome(v) { this.any = v; } }
 class Link extends Back {
-  status = 'none'; can = {}; items = []; index = -1; asked = []; answers = {};
-  async request(cmd, args) { if (cmd !== 'account') this.asked.push([cmd, args]); const a = this.answers[cmd]; if (a instanceof Error) throw a; return typeof a === 'function' ? a(args) : a; }
+  status = 'none'; can = {}; items = []; index = -1; asked = []; from = []; answers = {};
+  async request(cmd, args, from) { if (cmd !== 'account') { this.asked.push([cmd, args]); this.from.push(from); } const a = this.answers[cmd]; if (a instanceof Error) throw a; return typeof a === 'function' ? a(args) : a; }
   up(can = CAN) { this.status = 'ok'; this.can = can; this.emit('link'); }
   down() { this.status = 'none'; this.can = {}; this.items = []; this.index = -1; this.emit('state', null); this.emit('queue'); this.emit('link'); }
 }
@@ -103,6 +103,23 @@ const tests = {
     assert.equal((await h.y.playlistTracks('ytm:PL1')).length, 2); bad = 2; await assert.rejects(h.y.playlistTracks('ytm:PL2'), /^Error: !플레이리스트를 끝까지 받지 못했어요$/); assert.equal((await h.y.playlistTracks('ytm:PL2')).length, 2);
   },
   async '같은 이어받기 표시가 거듭 와도 멈춘다'() { const h = make(); queued(h); h.link.answers.listTracks = { tracks: [song('a')], next: 'A' }; assert.equal((await h.y.playlistTracks('ytm:PL1')).length, 2); },
+  async '받는 중인 목록을 다시 물으면 받은 데까지 바로 알린다'() {
+    const h = make(), seen = []; queued(h); h.link.answers.listTracks = ({ next }) => (next ? new Promise(() => {}) : { tracks: [song('a'), song('b')], next: 'A' }); h.y.playlistTracks('ytm:PL1'); await wait(5); h.y.on('tracks', (x) => seen.push([x.id, x.tracks.length])); h.y.playlistTracks('ytm:PL1'); assert.deepEqual(seen, [['ytm:PL1', 2]]);
+  },
+  async '받다가 끊기면 그때까지 받은 곡을 모두 알린다'() {
+    for (const off of [false, true]) { // off: 연결이 끊기며 받아 둔 것이 지워진 때
+      const h = make(), seen = []; queued(h); h.y.on('tracks', (x) => seen.push(x.tracks.length));
+      h.link.answers.listTracks = ({ next }) => { if (next === 'B') { if (off) h.link.down(); throw new Error('!YouTube Music이 응답하지 않아요'); } return next ? { tracks: [song('c')], next: 'B' } : { tracks: [song('a'), song('b')], next: 'A' }; };
+      await assert.rejects(h.y.playlistTracks('ytm:PL1'), /끝까지 받지 못했어요/); assert.deepEqual(seen, [2, 3], '끊김 ' + off);
+    }
+  },
+  async '이어받는 동안 다른 브라우저로 옮겨 가도 처음 받던 곳에서 받고, 새로 받는 목록과 섞지 않는다'() {
+    const h = make(), seen = [], gate = []; queued(h); h.link.cur = 'A'; h.y.on('tracks', (x) => seen.push(x.tracks[0].id));
+    h.link.answers.listTracks = ({ next }) => (next ? new Promise((ok) => gate.push(ok)) : { tracks: [song(h.link.cur + '1')], next: 'n' });
+    const a = h.y.playlistTracks('ytm:LM'); await wait(5); h.link.cur = 'B'; h.link.emit('link'); const b = h.y.playlistTracks('ytm:LM'); await wait(5);
+    gate[0]({ tracks: [song('A2')], next: 'm' }); await wait(5); gate[2]({ tracks: [song('A3')], next: null }); gate[1]({ tracks: [song('B2')], next: null });
+    assert.deepEqual([(await a).map((t) => t.id), (await b).map((t) => t.id)], [['A1', 'A2', 'A3'], ['B1', 'B2']]); assert.deepEqual(h.link.from, ['A', 'A', 'B', 'B', 'A']); assert.deepEqual(seen, ['A1', 'B1'], '밀려난 쪽은 화면에 알리지 않는다');
+  },
   '받는 중인 목록을 화면에 넘긴다'() { const h = make(), hub = new Hub(new Main(), h.y, CMDS), got = []; hub.on('tracks', (x) => got.push(x)); h.y.emit('tracks', { id: 'ytm:PL1', tracks: [] }); assert.deepEqual(got, [{ id: 'ytm:PL1', tracks: [] }]); },
   async '두 번 든 곡은 누른 자리를, 곡을 모르면 재생할 수 있는 첫 곡을 튼다'() {
     const h = make(); queued(h); h.link.answers.listTracks = [{ ...song('x'), off: true, set: 'S0' }, { ...song('p1'), set: 'S1' }, { ...song('p1'), set: 'S2' }]; assert.deepEqual((await h.y.playlistTracks('ytm:PL1')).map((t) => [t.id, t.off, t.set]), [['x', true, 'S0'], ['p1', undefined, 'S1'], ['p1', undefined, 'S2']]);
@@ -180,6 +197,33 @@ const tests = {
   },
   async '기다리는 사이 Spotify 곡을 틀면 YouTube Music을 멈추고 Spotify는 멈추지 않는다'() {
     const h = over(), go = h.hub.playList('ytm:queue', 2, undefined, 'c'); await wait(5); h.hub.playList('work', 0); await go; assert.deepEqual([h.link.sent, h.m.calls.map((c) => c[0]), h.hub.state().source], [['pause'], ['playList'], 'spotify']);
+  },
+  async '첫 곡을 알아내는 사이 다른 곡을 틀면 앞의 곡은 틀라고 하지 않는다'() {
+    for (const on of [true, false]) for (const then of ['work', 'ytm:PL2']) { // on: Spotify를 듣는 중인지
+      const h = over(); if (!on) { h.m.s.playing = false; h.m.emit('state'); } let gate; h.link.answers.listTracks = ({ listId }) => (listId === 'PL1' ? new Promise((ok) => { gate = ok; }) : [song('z')]);
+      const one = h.hub.playList('ytm:PL1', 0), two = h.hub.playList(then, 0); await wait(5); h.play('z'); await two; gate([song('p')]); await one;
+      assert.deepEqual(h.link.asked.filter((x) => x[0] === 'playList').map((x) => x[1].listId), then === 'work' ? [] : ['PL2'], on + ' ' + then);
+    }
+  },
+  async '듣던 곡으로 시작하는 플레이리스트를 틀어도 실패로 보지 않는다'() {
+    const h = over(); h.play('b'); h.link.answers.listTracks = [song('b'), song('c')]; await h.hub.playList('ytm:PL1', 0); assert.deepEqual([h.link.sent, h.m.calls], [[], [['toggle']]]);
+  },
+  async '포기한 곡이 늦게 시작되면 다시 한 번 멈춘다'() {
+    const fail = async () => { const h = over(); await assert.rejects(h.hub.playList('ytm:queue', 2, undefined, 'c'), /재생하지 못했어요/); assert.deepEqual(h.link.sent, ['pause']); return h; };
+    let h = await fail(); h.play('c'); assert.deepEqual([h.link.sent, h.y.playing, h.m.calls], [['pause', 'pause'], false, []]); h.link.emit('state', sess('extension', { id: 'c', status: 'Paused' })); h.play('c'); assert.equal(h.link.sent.length, 2, '한 번만');
+    h = await fail(); h.play('e'); assert.equal(h.link.sent.length, 1, 'YouTube Music에서 직접 튼 다른 곡은 그대로 둔다');
+    h = await fail(); h.hub.source('ytmusic'); h.hub.toggle(); h.play('c'); assert.deepEqual(h.link.sent, ['pause', 'play'], '여기서 다시 재생을 누르면 그대로 둔다');
+    h = await fail(); await wait(150); h.play('c'); assert.equal(h.link.sent.length, 1, '한참 뒤의 것은 직접 튼 것이다');
+    h = over(); const go = h.hub.playList('ytm:queue', 2, undefined, 'c'); await wait(5); h.hub.playList('work', 0); await go; h.play('c'); assert.deepEqual(h.link.sent, ['pause', 'pause'], 'Spotify로 옮겨 간 뒤');
+  },
+  async 'Spotify를 듣지 않을 때 튼 곡도, 시작하기 전에 Spotify로 옮기면 겹치지 않는다'() {
+    for (const on of [false, true]) { // on: 다른 YouTube Music 곡을 듣던 중인지
+      const h = over(); h.m.s.playing = false; h.m.emit('state'); if (on) h.play('b'); await h.hub.playList('ytm:queue', 2, undefined, 'c'); h.hub.playList('work', 0); h.play('c'); assert.deepEqual([h.link.sent, h.y.playing], [['pause', 'pause'], false], String(on));
+    }
+    const h = over(); h.m.s.playing = false; h.m.emit('state'); await h.hub.playList('ytm:queue', 2, undefined, 'c'); h.play('c'); h.hub.playList('work', 0); assert.deepEqual(h.link.sent, ['pause'], '이미 시작했으면 한 번이면 된다'); h.link.emit('state', sess('extension', { id: 'c', status: 'Paused' })); h.play('c'); assert.equal(h.link.sent.length, 1, '직접 다시 튼 것은 그대로 둔다');
+  },
+  async '이미 다른 곡을 틀었으면 앞에 누른 것의 오류는 알리지 않는다'() {
+    const h = over(); h.m.s.playing = false; h.m.emit('state'); let no; h.link.answers.listTracks = () => new Promise((_, r) => { no = r; }); const one = h.hub.playList('ytm:PL1', 0); await wait(5); await h.hub.playList('ytm:queue', 2, undefined, 'c'); no(new Error('!YouTube Music이 응답하지 않아요')); await one;
   }
 };
 (async () => {

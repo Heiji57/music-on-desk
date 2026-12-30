@@ -123,14 +123,16 @@ class YtMusicPlayer extends EventEmitter {
   async playlistTracks(id) {
     if (id === QUEUE) return this.lists?.items || [];
     if (!this.lists) throw new Error('!YouTube Music이 응답하지 않아요');
-    return this.load(id);
+    const p = this.load(id);
+    if (!p.got.end && p.got.rows.length) this.emit('tracks', { id, tracks: p.got.rows.slice() }); // 이미 받는 중이면 받은 데까지 바로 알린다
+    return p;
   }
   // 플레이리스트의 곡을 한 묶음(100곡쯤)씩 끝까지 이어받는다. 받는 중인 것은 got에 있다. rows: 받은 곡, turn: 다음 묶음, end: 다 받았는지
   // 화면에는 첫 묶음과, 그 뒤로 곡이 두 배가 될 때마다 'tracks'로 알린다(묶음마다 다시 그리면 느리다)
   load(id) {
     return this.keep(id, false, () => {
-      const l = this.lists, got = { rows: [], turn: null, end: false }, seen = new Set();
-      const ask = (next) => l.request('listTracks', { listId: id.slice(PRE.length), page: true, ...(next && { next }) });
+      const l = this.lists, from = l.cur, got = { rows: [], turn: null, end: false }, seen = new Set(); // from: 받기 시작한 브라우저
+      const ask = (next) => l.request('listTracks', { listId: id.slice(PRE.length), page: true, ...(next && { next }) }, from);
       const step = async (next) => {
         const r = await (next ? ask(next).catch(() => ask(next)).catch(() => { throw new Error(CUT); }) : ask()), list = Array.isArray(r) ? r : r?.tracks; // 옛 확장은 배열로 한꺼번에 준다
         if (!Array.isArray(list)) throw new Error(BROKEN);
@@ -139,15 +141,19 @@ class YtMusicPlayer extends EventEmitter {
         seen.add(more); got.end = !more;
         return more;
       };
+      let sent = 0, p = null;
+      const tell = () => { const c = this.cache.get(id); if ((c && c.p !== p) || got.rows.length === sent) return; sent = got.rows.length; this.emit('tracks', { id, tracks: got.rows.slice() }); }; // 새로 받기 시작한 것이 있으면 그쪽에 맡긴다
       const run = async () => {
-        let next = null, show = 1;
-        do {
-          next = await (got.turn = step(next));
-          if (next && got.rows.length >= show) { show = got.rows.length * 2; this.emit('tracks', { id, tracks: got.rows.slice() }); }
-        } while (next);
+        let next = null;
+        try {
+          do {
+            next = await (got.turn = step(next));
+            if (next && got.rows.length >= sent * 2) tell();
+          } while (next);
+        } catch (e) { tell(); throw e; }
         return got.rows;
       };
-      return Object.assign(run(), { got });
+      return p = Object.assign(run(), { got });
     });
   }
   // index번째부터 재생할 수 있는 첫 곡. 나올 때까지만 받고 나머지는 기다리지 않는다
@@ -162,15 +168,18 @@ class YtMusicPlayer extends EventEmitter {
   async nextTracks() { return this.upcoming().slice(1); }
   async upNext() { return (await this.nextTracks()).map((t) => t.id); }
   // index: 화면에 보인 순서의 번호, trackId: 그 자리의 곡, setId: 플레이리스트 안의 자리(같은 곡이 두 번 있을 때)
-  async playList(id, index = 0, _posMs, trackId, setId) {
+  // go(곡 id): 틀라고 보내기 바로 전에 부른다. false면 그만둔다(첫 곡을 알아내는 사이 다른 곡을 틀었다)
+  async playList(id, index = 0, _posMs, trackId, setId, go = () => true) {
     const l = this.lists;
     if (!l) throw new Error('!YouTube Music이 응답하지 않아요');
     if (id !== QUEUE) {
       const want = trackId ? { id: trackId, set: setId } : await this.firstTrack(id, index);
       if (!want) throw new Error('!재생할 수 있는 곡이 없어요');
+      if (!go(want.id)) return;
       return l.request('playList', { listId: id.slice(PRE.length), trackId: want.id, ...(want.set && { setId: want.set }) });
     }
     const same = l.items.map((t, i) => [t, i]).filter(([t]) => t.id === trackId).sort((a, b) => Math.abs(a[1] - index) - Math.abs(b[1] - index))[0];
+    if (same && !go(trackId)) return;
     if (!same || (await l.request('playQueue', { index: same[0].at, trackId }))?.ok === false) throw new Error(MOVED);
   }
 
